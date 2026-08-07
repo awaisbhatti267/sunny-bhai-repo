@@ -1,0 +1,76 @@
+import { db } from "@/lib/db";
+import {
+  APPROVER_ROLES,
+  apiError,
+  requireRoles,
+  requireTenant,
+} from "@/lib/api-auth";
+import { viaEmployee } from "@/lib/tenant";
+import { parseBody, serverError } from "@/lib/validate";
+import { leaveStatusSchema } from "@/lib/validators";
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+
+  const { id } = await params;
+  try {
+    const parsed = await parseBody(req, leaveStatusSchema);
+    if (!parsed.ok) return parsed.error;
+    const { status, comments } = parsed.data;
+
+    // Preserve prior behavior: only APPROVED / REJECTED / CANCELLED
+    if (!["APPROVED", "REJECTED", "CANCELLED"].includes(status)) {
+      return apiError("Invalid status", 400, "VALIDATION");
+    }
+
+    const existing = await db.leaveRequest.findFirst({
+      where: { id, ...viaEmployee(tenant.companyId) },
+      include: { employee: { select: { userId: true } } },
+    });
+    if (!existing) return apiError("Leave request not found", 404, "NOT_FOUND");
+
+    if (status === "CANCELLED") {
+      const isOwner = existing.employee.userId === tenant.userId;
+      const isHr = APPROVER_ROLES.includes(
+        tenant.role as (typeof APPROVER_ROLES)[number]
+      );
+      if (!isOwner && !isHr) {
+        return apiError("Only the requester or HR can cancel", 403, "FORBIDDEN");
+      }
+
+      const leave = await db.leaveRequest.update({
+        where: { id },
+        data: {
+          status: "CANCELLED",
+          comments: comments || existing.comments,
+        },
+      });
+      const { revalidateModule } = await import("@/lib/revalidate");
+      revalidateModule("leave");
+      return Response.json({ success: true, leave });
+    }
+
+    const roleErr = await requireRoles(tenant, [...APPROVER_ROLES]);
+    if (roleErr) return roleErr;
+
+    const leave = await db.leaveRequest.update({
+      where: { id },
+      data: {
+        status,
+        comments: comments || null,
+        approvedById: tenant.userId,
+        approvedAt: new Date(),
+      },
+    });
+
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("leave");
+    return Response.json({ success: true, leave });
+  } catch (err) {
+    return serverError("leave/[id]", err, "Failed to update");
+  }
+}

@@ -1,0 +1,609 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Company {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  industry      String
+  size          String   // 1-10, 11-50, 51-200, 201-500, 500+
+  country       String
+  city          String?
+  address       String?
+  phone         String?
+  email         String
+  website       String?
+  logo          String?
+  currency      String   @default("PKR")
+  workingHours  Int      @default(8)
+  timezone      String   @default("Asia/Karachi")
+  fiscalYear    String   @default("JAN-DEC")
+  isActive      Boolean  @default(true)
+  trialEndsAt   DateTime?
+  plan          String   @default("TRIAL") // TRIAL, STARTER, PROFESSIONAL, ENTERPRISE
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  users         User[]
+  departments   Department[]
+  positions     Position[]
+  leaveTypes    LeaveType[]
+  trainingCourses TrainingCourse[]
+  alerts        Alert[]
+  letterTemplates LetterTemplate[]
+  jobPostings   JobPosting[]
+  holidays      Holiday[]
+  manpowerPlans ManpowerPlan[]
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String
+  role          String    @default("EMPLOYEE") // SUPER_ADMIN, HR_MANAGER, DEPT_HEAD, EMPLOYEE, RECRUITER, FINANCE
+  avatar        String?
+  isActive      Boolean   @default(true)
+  companyId     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  employee      Employee?
+  company       Company?  @relation(fields: [companyId], references: [id])
+  notificationPref NotificationPref?
+
+  @@index([companyId])
+  @@index([companyId, role])
+  @@index([isActive])
+}
+
+model Department {
+  id          String       @id @default(cuid())
+  companyId   String?
+  name        String
+  code        String
+  description String?
+  headId      String?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  company     Company?     @relation(fields: [companyId], references: [id])
+  employees   Employee[]
+  positions   Position[]
+  jobPostings JobPosting[]
+  manpowerPlans ManpowerPlan[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+model Position {
+  id           String     @id @default(cuid())
+  companyId    String?
+  title        String
+  code         String
+  departmentId String
+  level        String     @default("JUNIOR") // JUNIOR, MID, SENIOR, LEAD, MANAGER, DIRECTOR
+  description  String?
+  minSalary    Float?
+  maxSalary    Float?
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  company      Company?   @relation(fields: [companyId], references: [id])
+  department   Department @relation(fields: [departmentId], references: [id])
+  employees    Employee[]
+  manpowerPlans ManpowerPlan[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([departmentId])
+}
+
+model Employee {
+  id                String              @id @default(cuid())
+  empCode           String              @unique
+  userId            String              @unique
+  departmentId      String
+  positionId        String
+  firstName         String
+  lastName          String
+  email             String              @unique
+  phone             String?
+  dateOfBirth       DateTime?
+  gender            String?
+  nationalId        String?
+  joiningDate       DateTime
+  confirmationDate  DateTime?
+  employmentType    String              @default("FULL_TIME") // FULL_TIME, PART_TIME, CONTRACT, INTERN
+  workLocation      String              @default("ON_SITE") // ON_SITE, REMOTE, HYBRID
+  status            String              @default("ACTIVE") // ACTIVE, INACTIVE, ON_LEAVE, TERMINATED
+  address           String?
+  city              String?
+  country           String?
+  bankName          String?
+  bankAccount       String?
+  basicSalary       Float               @default(0)
+  managerId         String?
+  avatar            String?
+  cnicFront         String?
+  cnicBack          String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  user              User                @relation(fields: [userId], references: [id])
+  department        Department          @relation(fields: [departmentId], references: [id])
+  position          Position            @relation(fields: [positionId], references: [id])
+  attendance        Attendance[]
+  leaveRequests     LeaveRequest[]
+  payrollRecords    PayrollRecord[]
+  performanceReviews PerformanceReview[]
+  trainings         EmployeeTraining[]
+  expenseClaims     ExpenseClaim[]
+  tickets           Ticket[]
+  travelRequests    TravelRequest[]
+  documents         EmployeeDocument[]
+  emergencyContacts EmergencyContact[]
+  hrLetters         HRLetter[]
+  exitRecord        ExitRecord?
+  tasksAssigned     Task[]       @relation("TaskAssignee")
+  tasksCreated      Task[]       @relation("TaskAssignedBy")
+  onboarding        OnboardingChecklist?
+
+  @@index([departmentId])
+  @@index([positionId])
+  @@index([status])
+  @@index([joiningDate])
+}
+
+model EmergencyContact {
+  id         String   @id @default(cuid())
+  employeeId String
+  name       String
+  relation   String
+  phone      String
+  email      String?
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model EmployeeDocument {
+  id          String   @id @default(cuid())
+  employeeId  String
+  type        String   // OFFER_LETTER, CONTRACT, NDA, CERTIFICATE, ID_CARD, RESUME
+  name        String
+  fileUrl     String
+  expiryDate  DateTime?
+  uploadedAt  DateTime @default(now())
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model LeaveType {
+  id            String         @id @default(cuid())
+  companyId     String?
+  name          String
+  code          String
+  allowedDays   Int
+  isPaid        Boolean        @default(true)
+  description   String?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  company       Company?       @relation(fields: [companyId], references: [id])
+  leaveRequests LeaveRequest[]
+
+  @@unique([companyId, code])
+}
+
+model LeaveRequest {
+  id           String    @id @default(cuid())
+  employeeId   String
+  leaveTypeId  String
+  fromDate     DateTime
+  toDate       DateTime
+  totalDays    Float
+  reason       String
+  status       String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  approvedById String?
+  approvedAt   DateTime?
+  comments     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@index([employeeId, status])
+  @@index([employeeId, fromDate, toDate])
+  @@index([status, createdAt])
+}
+
+model Attendance {
+  id           String    @id @default(cuid())
+  employeeId   String
+  date         DateTime
+  checkIn      DateTime?
+  checkOut     DateTime?
+  workHours    Float?
+  status       String    @default("PRESENT") // PRESENT, ABSENT, HALF_DAY, LATE, WORK_FROM_HOME, HOLIDAY
+  overtime     Float?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([employeeId, date])
+}
+
+model PayrollRecord {
+  id              String   @id @default(cuid())
+  employeeId      String
+  month           Int
+  year            Int
+  basicSalary     Float
+  allowances      Float    @default(0)
+  overtime        Float    @default(0)
+  deductions      Float    @default(0)
+  tax             Float    @default(0)
+  netPay          Float
+  status          String   @default("DRAFT") // DRAFT, PROCESSED, PAID
+  processedAt     DateTime?
+  paidAt          DateTime?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  employee        Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, month, year])
+  @@index([month, year, status])
+  @@index([employeeId, year, month])
+}
+
+model JobPosting {
+  id             String       @id @default(cuid())
+  companyId      String?
+  title          String
+  departmentId   String
+  positions      Int          @default(1)
+  type           String       @default("FULL_TIME")
+  location       String
+  description    String
+  requirements   String
+  salaryMin      Float?
+  salaryMax      Float?
+  deadline       DateTime
+  status         String       @default("OPEN") // OPEN, CLOSED, PAUSED, FILLED
+  postedAt       DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  company        Company?     @relation(fields: [companyId], references: [id])
+  department     Department   @relation(fields: [departmentId], references: [id])
+  applications   Application[]
+
+  @@index([companyId, status])
+  @@index([status, postedAt])
+}
+
+model OnboardingChecklist {
+  id              String   @id @default(cuid())
+  employeeId      String   @unique
+  stepsJson       String   // JSON array of { id, label, done }
+  progressPercent Int      @default(0)
+  completedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model Application {
+  id             String     @id @default(cuid())
+  jobPostingId   String
+  candidateName  String
+  candidateEmail String
+  phone          String?
+  resumeUrl      String?
+  coverLetter    String?
+  status         String     @default("NEW") // NEW, SCREENING, INTERVIEW, TECHNICAL, OFFER, HIRED, REJECTED
+  appliedAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  notes          String?
+  jobPosting     JobPosting @relation(fields: [jobPostingId], references: [id])
+  interviews     Interview[]
+
+  @@index([jobPostingId, status])
+  @@index([status, appliedAt])
+}
+
+model Interview {
+  id            String      @id @default(cuid())
+  applicationId String
+  type          String      @default("HR") // HR, TECHNICAL, FINAL
+  scheduledAt   DateTime
+  duration      Int         @default(60)
+  location      String?
+  notes         String?
+  result        String?     // PASS, FAIL, HOLD
+  feedback      String?
+  createdAt     DateTime    @default(now())
+  application   Application @relation(fields: [applicationId], references: [id])
+}
+
+model PerformanceReview {
+  id            String   @id @default(cuid())
+  employeeId    String
+  reviewerId    String
+  period        String   // e.g. "Q1-2025", "Annual-2025"
+  type          String   @default("QUARTERLY") // QUARTERLY, ANNUAL, PROBATION
+  kpiScore      Float?
+  behaviorScore Float?
+  overallScore  Float?
+  rating        String?  // OUTSTANDING, EXCEEDS, MEETS, BELOW, UNSATISFACTORY
+  strengths     String?
+  improvements  String?
+  goals         String?
+  status        String   @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  reviewDate    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  employee      Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, status])
+  @@index([status, createdAt])
+}
+
+model TrainingCourse {
+  id           String             @id @default(cuid())
+  companyId    String?
+  title        String
+  description  String?
+  category     String
+  instructor   String?
+  duration     Int                // in hours
+  mode         String             @default("ONLINE") // ONLINE, OFFLINE, HYBRID
+  maxCapacity  Int?
+  cost         Float?
+  startDate    DateTime?
+  endDate      DateTime?
+  status       String             @default("UPCOMING") // UPCOMING, ONGOING, COMPLETED, CANCELLED
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  company      Company?           @relation(fields: [companyId], references: [id])
+  enrollments  EmployeeTraining[]
+}
+
+model EmployeeTraining {
+  id         String         @id @default(cuid())
+  employeeId String
+  courseId   String
+  status     String         @default("ENROLLED") // ENROLLED, IN_PROGRESS, COMPLETED, DROPPED
+  score      Float?
+  completedAt DateTime?
+  certificate String?
+  createdAt  DateTime       @default(now())
+  employee   Employee       @relation(fields: [employeeId], references: [id])
+  course     TrainingCourse @relation(fields: [courseId], references: [id])
+
+  @@unique([employeeId, courseId])
+}
+
+model ExpenseClaim {
+  id           String   @id @default(cuid())
+  employeeId   String
+  category     String   // TRAVEL, FOOD, MEDICAL, ACCOMMODATION, COMMUNICATION, OTHER
+  title        String
+  amount       Float
+  currency     String   @default("PKR")
+  receiptUrl   String?
+  description  String?
+  claimDate    DateTime @default(now())
+  status       String   @default("PENDING") // PENDING, APPROVED, REJECTED, PAID
+  approvedById String?
+  approvedAt   DateTime?
+  paidAt       DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  employee     Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, status])
+  @@index([status, claimDate])
+}
+
+model Ticket {
+  id           String    @id @default(cuid())
+  employeeId   String
+  category     String    // IT, HR, ADMIN, FINANCE, FACILITIES
+  title        String
+  description  String
+  priority     String    @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  status       String    @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED, CLOSED
+  assignedToId String?
+  resolvedAt   DateTime?
+  resolution   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  comments     TicketComment[]
+
+  @@index([employeeId, status])
+  @@index([status, priority])
+}
+
+model TicketComment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id])
+}
+
+model TravelRequest {
+  id            String    @id @default(cuid())
+  employeeId    String
+  destination   String
+  purpose       String?
+  departureDate DateTime
+  departDate    DateTime?
+  returnDate    DateTime?
+  transport     String?
+  accommodation String?
+  estimatedCost Float?
+  status        String    @default("PENDING")
+  approvedById  String?
+  approvedAt    DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, status])
+  @@index([status, createdAt])
+}
+
+model HRLetter {
+  id           String   @id @default(cuid())
+  employeeId   String
+  type         String   // OFFER, APPOINTMENT, SALARY_CERT, ACHIEVEMENT, EXPERIENCE, NOC, etc.
+  subject      String
+  content      String
+  issuedAt     DateTime @default(now())
+  expiryDate   DateTime?
+  issuedById   String
+  createdAt    DateTime @default(now())
+  employee     Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, type])
+  @@index([type, issuedAt])
+}
+
+model ExitRecord {
+  id                 String    @id @default(cuid())
+  employeeId         String    @unique
+  separationType     String    @default("RESIGNATION")
+  resignationDate    DateTime?
+  lastWorkingDate    DateTime
+  lastWorkingDay     DateTime?
+  noticePeriod       Int?
+  exitInterviewDate  DateTime?
+  reason             String?
+  clearanceStatus    String    @default("PENDING")
+  settlementStatus   String    @default("PENDING")
+  settlementAmount   Float?
+  clearanceJson      String?   // JSON checklist [{id,label,done,owner}]
+  status             String    @default("INITIATED")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  employee           Employee  @relation(fields: [employeeId], references: [id])
+}
+
+model Holiday {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  date        DateTime
+  isRecurring Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, date])
+  @@index([companyId, date])
+}
+
+model ManpowerPlan {
+  id               String   @id @default(cuid())
+  companyId        String
+  departmentId     String
+  positionId       String
+  year             Int
+  plannedHeadcount Int
+  notes            String?
+  status           String   @default("DRAFT") // DRAFT, APPROVED, CLOSED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  company          Company  @relation(fields: [companyId], references: [id])
+  department       Department @relation(fields: [departmentId], references: [id])
+  position         Position @relation(fields: [positionId], references: [id])
+
+  @@unique([companyId, departmentId, positionId, year])
+  @@index([companyId, year])
+}
+
+model NotificationPref {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  emailEnabled    Boolean  @default(true)
+  birthday        Boolean  @default(true)
+  anniversary     Boolean  @default(true)
+  leaveBalance    Boolean  @default(true)
+  documentExpiry  Boolean  @default(true)
+  payroll         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Alert {
+  id          String   @id @default(cuid())
+  companyId   String?
+  type        String   // BIRTHDAY, ANNIVERSARY, PROBATION_END, CONTRACT_END, LEAVE_BALANCE, DOCUMENT_EXPIRY
+  title       String
+  message     String
+  targetRole  String   @default("HR_MANAGER")
+  scheduledAt DateTime
+  isSent      Boolean  @default(false)
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+  company     Company? @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, isSent, scheduledAt])
+  @@index([companyId, type])
+}
+
+model Task {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  assigneeId  String
+  assignedById String
+  dueDate     DateTime?
+  priority    String        @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  status      String        @default("TODO")   // TODO, IN_PROGRESS, REVIEW, DONE, CANCELLED
+  category    String        @default("GENERAL") // GENERAL, HR, FINANCE, IT, OPERATIONS
+  tags        String?
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  assignee    Employee      @relation("TaskAssignee",   fields: [assigneeId],   references: [id])
+  assigner    Employee      @relation("TaskAssignedBy", fields: [assignedById], references: [id])
+  comments    TaskComment[]
+
+  @@index([assigneeId, status])
+  @@index([assignedById, status])
+  @@index([status, dueDate])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id])
+}
+
+model LetterTemplate {
+  id          String   @id @default(cuid())
+  companyId   String?
+  name        String
+  type        String   // OFFER, APPOINTMENT, CUSTOM, etc.
+  subject     String
+  content     String
+  variables   String?  // comma-separated variable names like: name,designation,salary
+  isBuiltIn   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  company     Company? @relation(fields: [companyId], references: [id])
+}

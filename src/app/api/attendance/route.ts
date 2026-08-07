@@ -1,0 +1,112 @@
+import { db } from "@/lib/db";
+import {
+  APPROVER_ROLES,
+  apiError,
+  requireSelfOrRoles,
+  requireTenant,
+} from "@/lib/api-auth";
+import { assertEmployeeInTenant, getCompanyForTenant } from "@/lib/tenant";
+import {
+  calcOvertime,
+  hasApprovedLeaveOnDate,
+  isLateCheckIn,
+} from "@/lib/hr-rules";
+import { parseBody, serverError } from "@/lib/validate";
+import { attendanceCreateSchema } from "@/lib/validators";
+
+function combineDateTime(
+  dateInput: string | Date,
+  time?: string | null
+): Date | null {
+  if (!time) return null;
+  if (time.includes("T") || time.length > 10) {
+    const d = new Date(time);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(dateInput);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  const t = time.length === 5 ? `${time}:00` : time;
+  const combined = new Date(`${y}-${m}-${day}T${t}`);
+  return Number.isNaN(combined.getTime()) ? null : combined;
+}
+
+export async function POST(req: Request) {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+
+  try {
+    const parsed = await parseBody(req, attendanceCreateSchema);
+    if (!parsed.ok) return parsed.error;
+    const { employeeId, date, checkIn, checkOut, status, notes } = parsed.data;
+
+    if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
+      return apiError("Employee not found in your company", 403, "FORBIDDEN");
+    }
+
+    const selfErr = await requireSelfOrRoles(tenant, employeeId, [
+      ...APPROVER_ROLES,
+    ]);
+    if (selfErr) return selfErr;
+
+    const day = new Date(date);
+    day.setHours(0, 0, 0, 0);
+
+    if (await hasApprovedLeaveOnDate(employeeId, day)) {
+      return apiError(
+        "Cannot mark attendance: employee has approved leave on this date",
+        409,
+        "CONFLICT"
+      );
+    }
+
+    const company = await getCompanyForTenant(tenant.companyId);
+    const workingHours = company?.workingHours ?? 8;
+
+    let workHours: number | null = null;
+    let overtime: number | null = null;
+    let finalStatus = status || "PRESENT";
+
+    const checkInDate = combineDateTime(day, checkIn);
+    const checkOutDate = combineDateTime(day, checkOut);
+
+    if (checkInDate && checkOutDate) {
+      workHours =
+        (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
+      overtime = calcOvertime(workHours, workingHours);
+    }
+
+    if (checkInDate && isLateCheckIn(checkInDate) && finalStatus === "PRESENT") {
+      finalStatus = "LATE";
+    }
+
+    const attendance = await db.attendance.upsert({
+      where: { employeeId_date: { employeeId, date: day } },
+      create: {
+        employeeId,
+        date: day,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        workHours,
+        overtime,
+        status: finalStatus,
+        notes: notes || null,
+      },
+      update: {
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        workHours,
+        overtime,
+        status: finalStatus,
+        notes: notes || null,
+      },
+    });
+
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("attendance");
+    return Response.json({ success: true, attendance });
+  } catch (err) {
+    return serverError("attendance", err, "Failed to mark attendance");
+  }
+}
