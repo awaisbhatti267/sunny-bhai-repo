@@ -1,6 +1,12 @@
+import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
-import { JobPostingForm } from "@/components/recruitment/JobPostingForm";
 import { requirePageTenant, companyTenantWhere } from "@/lib/tenant";
+
+const JobPostingForm = dynamic(
+  () =>
+    import("@/components/recruitment/JobPostingForm").then((m) => m.JobPostingForm),
+  { loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-100" /> }
+);
 
 export default async function NewJobPage() {
   const tenant = await requirePageTenant();

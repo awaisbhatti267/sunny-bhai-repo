@@ -10,6 +10,8 @@ import { PaginationBar, PAGE_SIZE, parsePageParam, pageSkip } from "@/components
 import { requirePageTenant, companyTenantWhere } from "@/lib/tenant";
 
 const alertTypeColors: Record<string, string> = {
+  EVENT: "bg-sky-100 text-sky-700",
+  CUSTOM: "bg-indigo-100 text-indigo-700",
   BIRTHDAY: "bg-pink-100 text-pink-700",
   ANNIVERSARY: "bg-purple-100 text-purple-700",
   PROBATION_END: "bg-yellow-100 text-yellow-700",
@@ -53,9 +55,11 @@ export default async function AlertsPage({
         type: true,
         message: true,
         targetRole: true,
+        venue: true,
         scheduledAt: true,
         isSent: true,
         sentAt: true,
+        targetDepartment: { select: { name: true } },
       },
       orderBy: { scheduledAt: "asc" },
       take: PAGE_SIZE,
@@ -79,11 +83,12 @@ export default async function AlertsPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-800">Scheduled Alerts</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {total} alerts{from || to ? " · filtered by date" : ""}
+            {total} alerts{from || to ? " · filtered by date" : ""} · email goes to
+            all active employees
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -104,7 +109,7 @@ export default async function AlertsPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
           <p className="text-2xl font-bold text-yellow-700">{pending}</p>
           <p className="text-sm text-yellow-600">Pending</p>
@@ -168,9 +173,15 @@ export default async function AlertsPage({
                 </span>
               </div>
               <p className="text-sm text-slate-600 mt-0.5">{alert.message}</p>
-              <div className="flex items-center gap-4 mt-1.5 text-xs text-slate-400">
+              <div className="flex items-center gap-4 mt-1.5 text-xs text-slate-400 flex-wrap">
                 <span>Scheduled: {formatDateTime(alert.scheduledAt)}</span>
-                <span>Target: {alert.targetRole.replace(/_/g, " ")}</span>
+                <span>
+                  Target:{" "}
+                  {alert.targetDepartment?.name
+                    ? `${alert.targetDepartment.name} dept`
+                    : alert.targetRole.replace(/_/g, " ")}
+                </span>
+                {alert.venue && <span>Venue: {alert.venue}</span>}
                 {alert.sentAt && <span>Sent: {formatDateTime(alert.sentAt)}</span>}
               </div>
             </div>

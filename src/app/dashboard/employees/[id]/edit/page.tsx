@@ -39,6 +39,7 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
     confirmationDate: emp.confirmationDate ? emp.confirmationDate.toISOString().split("T")[0] : "",
     employmentType: emp.employmentType,
     workLocation: emp.workLocation,
+    biometricPin: emp.biometricPin ?? "",
     status: emp.status,
     basicSalary: String(emp.basicSalary),
     managerId: emp.managerId ?? "",

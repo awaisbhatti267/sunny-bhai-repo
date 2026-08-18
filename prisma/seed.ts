@@ -73,6 +73,28 @@ async function main() {
     create: { email: "admin@hcm.com", name: "System Admin", password: adminPassword, role: "SUPER_ADMIN", isActive: true, companyId: company.id },
   });
 
+  // Super Admin also needs an employee profile so they can mark their own attendance
+  await prisma.employee.upsert({
+    where: { userId: adminUser.id },
+    update: { status: "ACTIVE", firstName: "System", lastName: "Admin" },
+    create: {
+      empCode: "ADM-001",
+      userId: adminUser.id,
+      departmentId: depts[1].id,
+      positionId: positions[1].id,
+      firstName: "System",
+      lastName: "Admin",
+      email: "admin@hcm.com",
+      phone: "+92-300-0000001",
+      joiningDate: new Date("2020-01-01"),
+      employmentType: "FULL_TIME",
+      status: "ACTIVE",
+      basicSalary: 250000,
+      city: "Karachi",
+      country: "Pakistan",
+    },
+  });
+
   // Create HR Manager user
   const hrPassword = await bcrypt.hash("Hr@123456", BCRYPT_ROUNDS);
   const hrUser = await prisma.user.upsert({

@@ -97,29 +97,54 @@ export default function RegisterClient() {
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
+  const isValidEmail = (value: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
   const nextStep = () => {
-    if (step === 0 && !form.companyName) return setError("Company name is required");
-    if (step === 1 && !form.email) return setError("Company email is required");
-    setError(""); setStep(s => s + 1);
+    if (step === 0 && !form.companyName.trim())
+      return setError("Company name is required");
+    if (step === 1) {
+      if (!form.email.trim()) return setError("Company email is required");
+      if (!isValidEmail(form.email))
+        return setError("Enter a valid company email (e.g. hr@yourcompany.com)");
+    }
+    setError("");
+    setStep((s) => s + 1);
   };
 
   const submit = async () => {
     if (!form.adminName || !form.adminEmail || !form.adminPassword)
       return setError("All admin fields are required");
+    if (!isValidEmail(form.adminEmail))
+      return setError("Enter a valid admin email");
+    if (!isValidEmail(form.email)) {
+      setStep(1);
+      return setError("Enter a valid company email on Contact Details");
+    }
     if (form.adminPassword !== form.confirmPassword)
       return setError("Passwords do not match");
     if (form.adminPassword.length < 8)
       return setError("Password must be at least 8 characters");
+    if (!/[A-Za-z]/.test(form.adminPassword) || !/[0-9]/.test(form.adminPassword))
+      return setError("Password must include a letter and a number");
 
-    setLoading(true); setError("");
+    setLoading(true);
+    setError("");
     try {
+      const { confirmPassword: _confirm, ...payload } = form;
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Registration failed");
+      if (!res.ok) {
+        const fieldMsg =
+          data?.details?.fields?.email ||
+          data?.details?.fields?.adminEmail ||
+          data?.details?.fields?.adminPassword;
+        throw new Error(fieldMsg || data.error || "Registration failed");
+      }
       const loginResult = await loginAction(form.adminEmail, form.adminPassword);
       if (loginResult?.error) {
         router.push("/login?registered=1");

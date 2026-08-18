@@ -4,6 +4,7 @@ import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth"
 import { assertApplicationInTenant } from "@/lib/tenant";
 import { nextEmpCode } from "@/lib/hr-rules";
 import { DEFAULT_ONBOARDING_STEPS } from "@/lib/onboarding";
+import { generateTempPassword } from "@/lib/temp-password";
 import { parseBody, serverError } from "@/lib/validate";
 import { applicationPatchSchema } from "@/lib/validators";
 
@@ -43,6 +44,7 @@ export async function PATCH(
     });
 
     let hiredEmployee = null;
+    let hireTempPassword: string | null = null;
     if (status === "HIRED") {
       const existingUser = await db.user.findUnique({
         where: { email: app.candidateEmail },
@@ -60,7 +62,8 @@ export async function PATCH(
           const firstName = parts[0] || "New";
           const lastName = parts.slice(1).join(" ") || "Hire";
           const empCode = await nextEmpCode(tenant.companyId);
-          const tempPassword = await bcrypt.hash("Welcome@123", 12);
+          hireTempPassword = generateTempPassword();
+          const tempPassword = await bcrypt.hash(hireTempPassword, 12);
 
           hiredEmployee = await db.$transaction(async (tx) => {
             const user = await tx.user.create({
@@ -70,6 +73,7 @@ export async function PATCH(
                 password: tempPassword,
                 role: "EMPLOYEE",
                 isActive: true,
+                mustChangePassword: true,
                 companyId: tenant.companyId,
               },
             });
@@ -78,6 +82,7 @@ export async function PATCH(
               data: {
                 empCode,
                 userId: user.id,
+                companyId: tenant.companyId,
                 departmentId: deptId,
                 positionId: position.id,
                 firstName,
@@ -105,7 +110,18 @@ export async function PATCH(
       }
     }
 
-    return Response.json({ success: true, app, hiredEmployee });
+    return Response.json({
+      success: true,
+      app,
+      hiredEmployee,
+      ...(hiredEmployee && hireTempPassword
+        ? {
+            temporaryPassword: hireTempPassword,
+            loginHint:
+              "Share this one-time temporary password with the new hire.",
+          }
+        : {}),
+    });
   } catch (err) {
     return serverError("applications/[id]", err, "Failed");
   }

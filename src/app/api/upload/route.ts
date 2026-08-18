@@ -7,15 +7,14 @@ import {
 } from "@/lib/supabase";
 import { serverError } from "@/lib/validate";
 import { uploadTypeSchema } from "@/lib/validators";
+import {
+  DOCUMENTS_ALLOWED_MIMES,
+  DOCUMENTS_UPLOAD_HINT,
+  isAllowedAvatarFile,
+  isAllowedDocumentFile,
+} from "@/lib/upload-allowed";
 
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/jpg",
-  "application/pdf",
-];
-const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_SIZE = 10 * 1024 * 1024;
 
 function resolveBucket(type: string | null): string {
   if (type && type in STORAGE_BUCKETS) {
@@ -38,35 +37,55 @@ export async function POST(req: Request) {
 
     if (!file) return apiError("No file", 400, "VALIDATION");
     if (file.size > MAX_SIZE) {
-      return apiError("File too large (max 5MB)", 400, "VALIDATION");
+      return apiError("File too large (max 10MB)", 400, "VALIDATION");
     }
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return apiError("Only JPG/PNG/WEBP/PDF allowed", 400, "VALIDATION");
+
+    const bucket = resolveBucket(type);
+    const avatarOrCnic = bucket === "avatars" || bucket === "cnic";
+    const ok = avatarOrCnic
+      ? isAllowedAvatarFile(file)
+      : isAllowedDocumentFile(file);
+    if (!ok) {
+      return apiError(
+        avatarOrCnic
+          ? "Only raster images allowed (JPEG, PNG, WebP, GIF). SVG is not permitted."
+          : `Only ${DOCUMENTS_UPLOAD_HINT} allowed`,
+        400,
+        "VALIDATION"
+      );
     }
 
     if (type) {
       const typeCheck = uploadTypeSchema.safeParse(type);
       if (!typeCheck.success) {
         return apiError(
-          "Invalid upload type (avatar|cnic|documents|receipts)",
+          "Invalid upload type (avatar|cnic|documents|receipts|letterhead)",
           400,
           "VALIDATION"
         );
       }
     }
 
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const bucket = resolveBucket(type);
     const path = `${tenant.companyId}/${tenant.userId}/${fileName}`;
 
     const supabase = getSupabaseAdmin();
     const bytes = Buffer.from(await file.arrayBuffer());
+    const contentType = file.type || "application/octet-stream";
+
+    if (bucket === "documents") {
+      await supabase.storage.updateBucket("documents", {
+        public: true,
+        fileSizeLimit: MAX_SIZE,
+        allowedMimeTypes: [...DOCUMENTS_ALLOWED_MIMES],
+      });
+    }
 
     const { error: uploadError } = await supabase.storage
       .from(bucket)
       .upload(path, bytes, {
-        contentType: file.type,
+        contentType,
         upsert: false,
       });
 

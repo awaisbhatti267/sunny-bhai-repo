@@ -4,6 +4,7 @@ import {
   apiError,
   requireSelfOrRoles,
   requireTenant,
+  resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
     const parsed = await parseBody(req, expenseCreateSchema);
     if (!parsed.ok) return parsed.error;
     const {
-      employeeId,
+      employeeId: bodyEmployeeId,
       category,
       title,
       amount,
@@ -26,6 +27,10 @@ export async function POST(req: Request) {
       description,
       receipt,
     } = parsed.data;
+
+    const resolved = await resolveEssEmployeeId(tenant, bodyEmployeeId);
+    if (resolved.error) return resolved.error;
+    const employeeId = resolved.employeeId;
 
     if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
       return apiError("Employee not found in your company", 403, "FORBIDDEN");
@@ -37,6 +42,7 @@ export async function POST(req: Request) {
     const claim = await db.expenseClaim.create({
       data: {
         employeeId,
+        companyId: tenant.companyId,
         category: category || "OTHER",
         title,
         amount,
@@ -47,6 +53,9 @@ export async function POST(req: Request) {
         status: "PENDING",
       },
     });
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("expense", ["/dashboard"]);
+
     return Response.json({ success: true, claim });
   } catch (err) {
     return serverError("expense", err, "Failed");

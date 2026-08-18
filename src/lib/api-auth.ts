@@ -60,7 +60,7 @@ export async function requireTenant(): Promise<
 
 export async function requireRoles(
   tenant: TenantContext,
-  roles: string[]
+  roles: readonly string[]
 ): Promise<NextResponse | null> {
   if (!roles.includes(tenant.role)) {
     return apiError("Insufficient permissions", 403, "FORBIDDEN");
@@ -71,6 +71,35 @@ export async function requireRoles(
 /**
  * Allow if target employee belongs to the current user, OR user has a privileged role.
  */
+/**
+ * ESS creates: use body employeeId when present; otherwise current user's employee.
+ * HR/privileged callers should still pass employeeId explicitly when acting for others.
+ */
+export async function resolveEssEmployeeId(
+  tenant: TenantContext & { companyId: string },
+  bodyEmployeeId: string | null | undefined
+): Promise<{ employeeId: string; error: null } | { employeeId: null; error: NextResponse }> {
+  const trimmed = typeof bodyEmployeeId === "string" ? bodyEmployeeId.trim() : "";
+  if (trimmed) {
+    return { employeeId: trimmed, error: null };
+  }
+  const me = await db.employee.findFirst({
+    where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
+    select: { id: true },
+  });
+  if (!me) {
+    return {
+      employeeId: null,
+      error: apiError(
+        "No employee profile linked to this account",
+        400,
+        "VALIDATION"
+      ),
+    };
+  }
+  return { employeeId: me.id, error: null };
+}
+
 export async function requireSelfOrRoles(
   tenant: TenantContext & { companyId: string },
   targetEmployeeId: string,

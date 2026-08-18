@@ -1,8 +1,14 @@
+import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { HolidayManager } from "@/components/settings/HolidayManager";
 import { requirePageTenant, companyTenantWhere } from "@/lib/tenant";
+
+const HolidayManager = dynamic(
+  () =>
+    import("@/components/settings/HolidayManager").then((m) => m.HolidayManager),
+  { loading: () => <div className="h-48 animate-pulse rounded-xl bg-slate-100" /> }
+);
 
 export default async function HolidaysSettingsPage() {
   const tenant = await requirePageTenant();

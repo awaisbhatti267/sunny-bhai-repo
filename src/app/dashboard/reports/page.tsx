@@ -6,6 +6,7 @@ import { ReportsExportMenu } from "@/components/reports/ReportsExportMenu";
 import { getTenant } from "@/lib/tenant";
 import { getCachedReports } from "@/lib/reports-data";
 import { redirect } from "next/navigation";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 export default async function ReportsPage({
   searchParams,
@@ -55,7 +56,7 @@ export default async function ReportsPage({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-800">Reports & Analytics</h1>
           <p className="text-sm text-slate-500 mt-0.5">Workforce insights · {dateLabel}</p>
@@ -95,7 +96,7 @@ export default async function ReportsPage({
       </div>
 
       {/* Secondary Module Cards */}
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {[
           { label: "Expense Claims", value: expenseSummary._count, icon: DollarSign, amount: expenseSummary._sum.amount, href: "/dashboard/expense" },
           { label: "Travel Requests", value: travelSummary, icon: Plane, href: "/dashboard/travel" },
@@ -271,8 +272,8 @@ export default async function ReportsPage({
             </h3>
             <ExportCSVButton module="employees" from={from} to={to} label="Export Employees" />
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <ResponsiveTable className="border-0 rounded-none">
+            <table className="w-full text-sm min-w-[720px]">
               <thead className="bg-slate-50">
                 <tr>
                   {["Emp Code", "Name", "Department", "Position", "Joining Date"].map(h => (
@@ -294,7 +295,7 @@ export default async function ReportsPage({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ResponsiveTable>
         </div>
       )}
 

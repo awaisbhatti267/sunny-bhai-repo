@@ -4,6 +4,7 @@ import {
   apiError,
   requireSelfOrRoles,
   requireTenant,
+  resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
@@ -16,7 +17,17 @@ export async function POST(req: Request) {
   try {
     const parsed = await parseBody(req, ticketCreateSchema);
     if (!parsed.ok) return parsed.error;
-    const { employeeId, category, title, description, priority } = parsed.data;
+    const {
+      employeeId: bodyEmployeeId,
+      category,
+      title,
+      description,
+      priority,
+    } = parsed.data;
+
+    const resolved = await resolveEssEmployeeId(tenant, bodyEmployeeId);
+    if (resolved.error) return resolved.error;
+    const employeeId = resolved.employeeId;
 
     if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
       return apiError("Employee not found in your company", 403, "FORBIDDEN");
@@ -28,6 +39,7 @@ export async function POST(req: Request) {
     const ticket = await db.ticket.create({
       data: {
         employeeId,
+        companyId: tenant.companyId,
         category,
         title,
         description,
@@ -35,6 +47,9 @@ export async function POST(req: Request) {
         status: "OPEN",
       },
     });
+
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("tickets", ["/dashboard"]);
 
     return Response.json({ success: true, ticket });
   } catch (err) {

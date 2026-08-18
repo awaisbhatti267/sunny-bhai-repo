@@ -2,11 +2,13 @@ import { db } from "@/lib/db";
 import { formatDate, getStatusColor } from "@/lib/utils";
 import Link from "next/link";
 import Image from "next/image";
-import { Plus, Search, Filter } from "lucide-react";
+import { Plus, Search, Filter, Upload } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { ExportCSVButton } from "@/components/shared/ExportCSVButton";
 import { PaginationBar, PAGE_SIZE, parsePageParam, pageSkip } from "@/components/shared/PaginationBar";
-import { getTenant, employeeTenantWhere, companyTenantWhere } from "@/lib/tenant";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
+import { getTenant, employeeTenantWhere } from "@/lib/tenant";
+import { getCachedDepartments } from "@/lib/org-cache";
 
 export default async function EmployeesPage({
   searchParams,
@@ -14,7 +16,9 @@ export default async function EmployeesPage({
   searchParams: Promise<{ q?: string; dept?: string; status?: string; from?: string; to?: string; page?: string }>;
 }) {
   const params = await searchParams;
-  const { q, dept, status, from, to } = params;
+  const { dept, status, from, to } = params;
+  const q = params.q?.trim() ?? "";
+  const tokens = q.split(/\s+/).filter(Boolean);
   const page = parsePageParam(params.page);
   const tenant = await getTenant();
   const cid = tenant?.companyId ?? null;
@@ -25,17 +29,24 @@ export default async function EmployeesPage({
     lte: to ? (() => { const d = new Date(to); d.setHours(23, 59, 59, 999); return d; })() : new Date(),
   } : undefined;
 
+  const nameSearch =
+    tokens.length > 0
+      ? {
+          AND: tokens.map((token) => ({
+            OR: [
+              { firstName: { contains: token, mode: "insensitive" as const } },
+              { lastName: { contains: token, mode: "insensitive" as const } },
+              { email: { contains: token, mode: "insensitive" as const } },
+              { empCode: { contains: token, mode: "insensitive" as const } },
+            ],
+          })),
+        }
+      : {};
+
   const where = {
     AND: [
       empFilter,
-      q ? {
-        OR: [
-          { firstName: { contains: q } },
-          { lastName: { contains: q } },
-          { email: { contains: q } },
-          { empCode: { contains: q } },
-        ],
-      } : {},
+      nameSearch,
       dept ? { departmentId: dept } : {},
       status ? { status } : {},
       dr ? { joiningDate: dr } : {},
@@ -63,18 +74,24 @@ export default async function EmployeesPage({
       skip: pageSkip(page),
     }),
     db.employee.count({ where }),
-    db.department.findMany({ where: companyTenantWhere(cid), orderBy: { name: "asc" } }),
+    getCachedDepartments(cid),
   ]);
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-800">Employee Management</h1>
           <p className="text-sm text-slate-500 mt-0.5">{total} employees found</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <ExportCSVButton module="employees" from={from} to={to} />
+          <Link
+            href="/dashboard/employees/import"
+            className="flex items-center gap-1.5 text-sm border border-slate-200 bg-white text-slate-700 rounded-xl px-3 py-2 hover:bg-slate-50"
+          >
+            <Upload className="w-4 h-4" /> Import
+          </Link>
           <Link
             href="/dashboard/employees/new"
             className="flex items-center gap-1.5 text-sm bg-blue-600 text-white rounded-xl px-3 py-2 hover:bg-blue-700"
@@ -87,7 +104,7 @@ export default async function EmployeesPage({
       {/* Search + Dept/Status Filters */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-3">
         <form className="flex flex-wrap gap-3 w-full">
-          <div className="relative flex-1 min-w-48">
+          <div className="relative flex-1 min-w-0 sm:min-w-48">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               name="q"
@@ -127,12 +144,12 @@ export default async function EmployeesPage({
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Emp Code", "Name", "Department", "Position", "Type", "Status", "Joining Date", "Actions"].map(h => (
-                <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">{h}</th>
+                <th key={h} className={`text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide ${h === "Type" || h === "Joining Date" ? "hidden md:table-cell" : ""}`}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -155,7 +172,7 @@ export default async function EmployeesPage({
                 </td>
                 <td className="px-4 py-3 text-slate-600">{emp.department.name}</td>
                 <td className="px-4 py-3 text-slate-600">{emp.position.title}</td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 hidden md:table-cell">
                   <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
                     {emp.employmentType.replace(/_/g, " ")}
                   </span>
@@ -163,7 +180,7 @@ export default async function EmployeesPage({
                 <td className="px-4 py-3">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusColor(emp.status)}`}>{emp.status}</span>
                 </td>
-                <td className="px-4 py-3 text-slate-600">{formatDate(emp.joiningDate)}</td>
+                <td className="px-4 py-3 text-slate-600 hidden md:table-cell">{formatDate(emp.joiningDate)}</td>
                 <td className="px-4 py-3">
                   <Link href={`/dashboard/employees/${emp.id}`} className="text-blue-600 hover:underline text-xs mr-3">View</Link>
                   <Link href={`/dashboard/employees/${emp.id}/edit`} className="text-slate-600 hover:underline text-xs">Edit</Link>
@@ -178,7 +195,7 @@ export default async function EmployeesPage({
             <p className="text-sm mt-1">Try adjusting your filters</p>
           </div>
         )}
-      </div>
+      </ResponsiveTable>
 
       <PaginationBar
         basePath="/dashboard/employees"

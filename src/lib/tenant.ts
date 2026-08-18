@@ -1,6 +1,6 @@
 import { cache } from "react";
-import type { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { auth } from "./auth";
 import { db } from "./db";
 import { pageRolesForPath } from "./rbac";
@@ -11,23 +11,59 @@ export type TenantContext = {
   role: string;
 };
 
-/** Deduped per-request: layout + page share one User lookup. */
+/**
+ * Deduped per-request tenant context.
+ * Prefer JWT claims (role / companyId) to avoid a remote DB round-trip on every
+ * dashboard navigation — JWT is refreshed in Node every 10 minutes via auth.ts.
+ */
 export const getTenant = cache(async (): Promise<TenantContext | null> => {
-  const session = await auth();
+  let session;
+  try {
+    session = await auth();
+  } catch (err) {
+    // Auth.js can throw JWTSessionError when jwt callback hits a DB timeout.
+    // Treat as unauthenticated so pages redirect cleanly instead of crashing.
+    console.warn(
+      "[tenant] auth() failed:",
+      err instanceof Error ? err.message : err
+    );
+    return null;
+  }
   if (!session?.user?.id) return null;
 
-  const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: { companyId: true, role: true, isActive: true },
-  });
+  if (session.user.role) {
+    return {
+      userId: session.user.id,
+      companyId: session.user.companyId ?? null,
+      role: session.user.role,
+    };
+  }
 
-  if (!user || !user.isActive) return null;
+  // Fallback if JWT is missing role (legacy / partial session)
+  try {
+    const user = await db.user.findUnique({
+      where: { id: session.user.id },
+      select: { companyId: true, role: true, isActive: true },
+    });
 
-  return {
-    userId: session.user.id,
-    companyId: user.companyId ?? session.user.companyId ?? null,
-    role: user.role,
-  };
+    if (!user || !user.isActive) return null;
+
+    return {
+      userId: session.user.id,
+      companyId: user.companyId ?? session.user.companyId ?? null,
+      role: user.role,
+    };
+  } catch (err) {
+    console.warn(
+      "[tenant] user lookup failed:",
+      err instanceof Error ? err.message : err
+    );
+    return {
+      userId: session.user.id,
+      companyId: session.user.companyId ?? null,
+      role: session.user.role || "EMPLOYEE",
+    };
+  }
 });
 
 /** Deduped per-request company lookup. */
@@ -39,12 +75,17 @@ export const getCompanyForTenant = cache(async (companyId: string | null) => {
       id: true,
       name: true,
       logo: true,
+      primaryColor: true,
+      secondaryColor: true,
       email: true,
       currency: true,
       workingHours: true,
       timezone: true,
       industry: true,
       city: true,
+      letterheadHeaderUrl: true,
+      letterheadFooterUrl: true,
+      useCustomLetterhead: true,
     },
   });
 });
@@ -55,6 +96,21 @@ export async function requirePageTenant(): Promise<TenantContext & { companyId: 
   if (!tenant?.userId) redirect("/login");
   if (!tenant.companyId) redirect("/login");
   return { ...tenant, companyId: tenant.companyId };
+}
+
+/** Deduped: employee record linked to the current user (null if none). */
+export const getMyEmployeeId = cache(async (): Promise<string | null> => {
+  const tenant = await getTenant();
+  if (!tenant?.userId || !tenant.companyId) return null;
+  const me = await db.employee.findFirst({
+    where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
+    select: { id: true },
+  });
+  return me?.id ?? null;
+});
+
+export function isEmployeeRole(role: string | null | undefined): boolean {
+  return role === "EMPLOYEE";
 }
 
 /** Redirect to dashboard if role cannot access this path. */

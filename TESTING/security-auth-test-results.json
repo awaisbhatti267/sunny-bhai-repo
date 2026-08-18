@@ -1,0 +1,732 @@
+{
+  "generatedAt": "2026-08-13T10:08:56.805Z",
+  "base": "http://localhost:3000",
+  "results": [
+    {
+      "id": "SEC-CONN-001",
+      "name": "Server health reachable",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "steps": [
+        "GET http://localhost:3000/api/health"
+      ]
+    },
+    {
+      "id": "AUTH-OK-EMP",
+      "name": "Employee login succeeds",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "session",
+      "actual": "OK",
+      "steps": [
+        "Login ahmed@hcm.com / Emp@123456"
+      ]
+    },
+    {
+      "id": "AUTH-OK-HR",
+      "name": "HR login succeeds",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "session",
+      "actual": "OK",
+      "steps": [
+        "Login hr@hcm.com"
+      ]
+    },
+    {
+      "id": "AUTH-OK-ADMIN",
+      "name": "Admin login succeeds",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "session",
+      "actual": "OK",
+      "steps": [
+        "Login admin@hcm.com"
+      ]
+    },
+    {
+      "id": "AUTH-BAD-PW",
+      "name": "Wrong password rejected",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "no session",
+      "actual": "rejected",
+      "steps": [
+        "Login with wrong password"
+      ]
+    },
+    {
+      "id": "AUTH-BAD-EMAIL",
+      "name": "Unknown email rejected",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "no session",
+      "actual": "rejected",
+      "steps": [
+        "Login unknown email"
+      ]
+    },
+    {
+      "id": "AUTH-EMPTY",
+      "name": "Empty credentials rejected",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "no session",
+      "actual": "rejected",
+      "steps": [
+        "Empty login"
+      ]
+    },
+    {
+      "id": "AUTH-CASE-EMAIL",
+      "name": "Email login is case-insensitive",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "session OK",
+      "actual": "normalized login",
+      "steps": [
+        "Login Ahmed@HCM.com"
+      ]
+    },
+    {
+      "id": "AUTH-SESSION-NO-PW",
+      "name": "Session JSON does not expose password hash",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "no password field",
+      "actual": "clean",
+      "steps": [
+        "GET /api/auth/session as employee"
+      ]
+    },
+    {
+      "id": "AUTH-SESSION-HAS-ROLE",
+      "name": "Session includes user role",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "role present",
+      "actual": "role=EMPLOYEE",
+      "steps": [
+        "GET /api/auth/session"
+      ]
+    },
+    {
+      "id": "AUTH-UNAUTH-_api_me_profile",
+      "name": "Unauthenticated blocked: /api/me/profile",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "Call /api/me/profile without cookies"
+      ]
+    },
+    {
+      "id": "AUTH-UNAUTH-_api_employees",
+      "name": "Unauthenticated blocked: /api/employees",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "Call /api/employees without cookies"
+      ]
+    },
+    {
+      "id": "AUTH-UNAUTH-_api_leave",
+      "name": "Unauthenticated blocked: /api/leave",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "Call /api/leave without cookies"
+      ]
+    },
+    {
+      "id": "AUTH-UNAUTH-_api_upload",
+      "name": "Unauthenticated blocked: /api/upload",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "Call /api/upload without cookies"
+      ]
+    },
+    {
+      "id": "AUTH-UNAUTH-_api_settings",
+      "name": "Unauthenticated blocked: /api/settings",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "Call /api/settings without cookies"
+      ]
+    },
+    {
+      "id": "AUTH-UNAUTH-_api_export_module_employees",
+      "name": "Unauthenticated blocked: /api/export?module=employees",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "Call /api/export?module=employees without cookies"
+      ]
+    },
+    {
+      "id": "AUTH-PUBLIC-_api_health",
+      "name": "Public OK: /api/health",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200 ",
+      "steps": [
+        "GET /api/health unauthenticated"
+      ]
+    },
+    {
+      "id": "AUTH-PUBLIC-_api_auth_csrf",
+      "name": "Public OK: /api/auth/csrf",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200 ",
+      "steps": [
+        "GET /api/auth/csrf unauthenticated"
+      ]
+    },
+    {
+      "id": "AUTH-PUBLIC-_api_careers_jobs_company_worknest_demo",
+      "name": "Public OK: /api/careers/jobs?company=worknest-demo",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200 ",
+      "steps": [
+        "GET /api/careers/jobs?company=worknest-demo unauthenticated"
+      ]
+    },
+    {
+      "id": "AUTH-DASH-REDIRECT",
+      "name": "Unauth /dashboard redirects to login",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "302/307",
+      "actual": "HTTP 307 loc=/login?callbackUrl=%2Fdashboard",
+      "steps": [
+        "GET /dashboard no cookie"
+      ]
+    },
+    {
+      "id": "AUTH-OPEN-REDIRECT",
+      "name": "Login callbackUrl does not open-redirect to external evil host",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "callback stays same-origin or ignored",
+      "actual": "status=302 loc/url=http://localhost:3000",
+      "steps": [
+        "POST credentials with callbackUrl=https://evil.example/phish",
+        "Inspect Location / JSON url"
+      ],
+      "recommendedFix": "Enforce same-origin callbackUrl allowlist in Auth.js"
+    },
+    {
+      "id": "AUTH-NO-LOCKOUT",
+      "name": "Login rate-limit / lockout after repeated failures",
+      "area": "Security",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "Rate limit or temporary lockout after repeated failures",
+      "actual": "No lockout/rate-limit detected after 5 failures; valid login still immediate",
+      "steps": [
+        "5 wrong passwords",
+        "Then correct Emp@123456"
+      ],
+      "recommendedFix": "Add rate limiting / lockout / CAPTCHA on /api/auth/callback/credentials"
+    },
+    {
+      "id": "SEC-CSRF-NO-SESSION",
+      "name": "State-changing API without session is rejected",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "POST /api/leave without cookies"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard",
+      "name": "Employee allow /dashboard",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "steps": [
+        "Login employee",
+        "GET /dashboard"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_settings",
+      "name": "Employee allow /dashboard/settings",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/settings"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_leave",
+      "name": "Employee allow /dashboard/leave",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/leave"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_payroll",
+      "name": "Employee deny /dashboard/payroll",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/payroll"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-FIN-_dashboard_payroll",
+      "name": "Finance allow /dashboard/payroll",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "steps": [
+        "Login finance",
+        "GET /dashboard/payroll"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_employees",
+      "name": "Employee deny /dashboard/employees",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/employees"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_alerts",
+      "name": "Employee deny /dashboard/alerts",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/alerts"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_separation",
+      "name": "Employee deny /dashboard/separation",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/separation"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_settings_profile_requests",
+      "name": "Employee deny /dashboard/settings/profile-requests",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/settings/profile-requests"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_payroll_payslip_requests",
+      "name": "Employee deny /dashboard/payroll/payslip-requests",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/payroll/payslip-requests"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-FIN-_dashboard_payroll_payslip_requests",
+      "name": "Finance allow /dashboard/payroll/payslip-requests",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "steps": [
+        "Login finance",
+        "GET /dashboard/payroll/payslip-requests"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_settings_departments",
+      "name": "Employee deny /dashboard/settings/departments",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/settings/departments"
+      ]
+    },
+    {
+      "id": "RBAC-PAGE-EMP-_dashboard_manpower",
+      "name": "Employee deny /dashboard/manpower",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "redirect",
+      "actual": "HTTP 307",
+      "steps": [
+        "Login employee",
+        "GET /dashboard/manpower"
+      ]
+    },
+    {
+      "id": "RBAC-API-EMP-_api_biometric_devices",
+      "name": "Employee cannot GET /api/biometric/devices",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "401/403/404 (not 200 success)",
+      "actual": "HTTP 403 Insufficient permissions",
+      "steps": [
+        "Login employee",
+        "GET /api/biometric/devices"
+      ]
+    },
+    {
+      "id": "RBAC-API-EMP-_api_export_module_payroll_from_2026_01_",
+      "name": "Employee cannot GET /api/export?module=payroll&from=2026-01-01&to=2026-12-31",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "401/403/404 (not 200 success)",
+      "actual": "HTTP 403 Insufficient permissions",
+      "steps": [
+        "Login employee",
+        "GET /api/export?module=payroll&from=2026-01-01&to=2026-12-31"
+      ]
+    },
+    {
+      "id": "RBAC-API-EMP-_api_payroll_run",
+      "name": "Employee cannot POST /api/payroll/run",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "401/403/404 (not 200 success)",
+      "actual": "HTTP 403 Insufficient permissions",
+      "steps": [
+        "Login employee",
+        "POST /api/payroll/run"
+      ]
+    },
+    {
+      "id": "RBAC-API-EMP-_api_profile_change_requests_does_not_ex",
+      "name": "Employee cannot PATCH /api/profile-change-requests/does-not-exist",
+      "area": "RBAC",
+      "status": "PASS",
+      "expected": "401/403/404 (not 200 success)",
+      "actual": "HTTP 404 Request not found",
+      "steps": [
+        "Login employee",
+        "PATCH /api/profile-change-requests/does-not-exist"
+      ]
+    },
+    {
+      "id": "IDOR-LEAVE-CREATE",
+      "name": "Employee cannot create leave for another employee",
+      "area": "IDOR",
+      "status": "PASS",
+      "expected": "403",
+      "actual": "HTTP 403 You can only perform this action for your own employee record",
+      "steps": [
+        "Login ahmed@hcm.com",
+        "POST /api/leave employeeId=cmsik57rx00122psc2kynlcmf (Fatima)"
+      ],
+      "recommendedFix": "Ensure requireSelfOrRoles on leave create"
+    },
+    {
+      "id": "IDOR-LEAVE-BALANCE",
+      "name": "Employee cannot read another employee's leave balance",
+      "area": "IDOR",
+      "status": "PASS",
+      "expected": "403",
+      "actual": "HTTP 403",
+      "steps": [
+        "Login Ahmed",
+        "GET /api/leave/balance?employeeId=cmsik57rx00122psc2kynlcmf"
+      ]
+    },
+    {
+      "id": "IDOR-EXPENSE",
+      "name": "Employee cannot create expense for another employee",
+      "area": "IDOR",
+      "status": "PASS",
+      "expected": "403",
+      "actual": "HTTP 403 You can only perform this action for your own employee record",
+      "steps": [
+        "POST expense with Fatima employeeId as Ahmed"
+      ]
+    },
+    {
+      "id": "IDOR-ATTENDANCE",
+      "name": "Employee cannot mark attendance for another employee",
+      "area": "IDOR",
+      "status": "PASS",
+      "expected": "403",
+      "actual": "HTTP 403 You can only perform this action for your own employee record",
+      "steps": [
+        "POST attendance for Fatima as Ahmed"
+      ]
+    },
+    {
+      "id": "IDOR-PROFILE-APPROVE",
+      "name": "Employee cannot approve profile change requests",
+      "area": "IDOR",
+      "status": "SKIP",
+      "expected": "403",
+      "actual": "No PENDING profile request to probe",
+      "steps": [
+        "Create pending request then retest"
+      ]
+    },
+    {
+      "id": "IDOR-TRAVEL",
+      "name": "Employee cannot create travel for another employee",
+      "area": "IDOR",
+      "status": "PASS",
+      "expected": "403",
+      "actual": "HTTP 403 You can only perform this action for your own employee record",
+      "steps": [
+        "POST travel Fatima as Ahmed"
+      ]
+    },
+    {
+      "id": "SEC-SQLI-BALANCE",
+      "name": "SQLi-like employeeId in leave balance does not 500 / dump data",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "400/403/404 validation",
+      "actual": "HTTP 403",
+      "steps": [
+        "GET leave/balance?employeeId=1' OR '1'='1"
+      ]
+    },
+    {
+      "id": "SEC-XSS-LEAVE-REASON",
+      "name": "XSS payload in leave reason does not cause 500 stack leak",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "validated or stored safely; no 500 stack",
+      "actual": "HTTP 200 reflectedScript=true",
+      "steps": [
+        "POST leave reason=<script>alert(1)</script>"
+      ],
+      "recommendedFix": "Sanitize on output; prefer 400 if HTML disallowed"
+    },
+    {
+      "id": "SEC-MASS-ASSIGN-PROFILE",
+      "name": "Profile change ignores privilege fields (role/salary/password)",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "request only allows allowlisted proposed fields",
+      "actual": "HTTP 200",
+      "steps": [
+        "POST profile-change with role/password/basicSalary in proposed"
+      ],
+      "recommendedFix": "Confirm applyProfileChangeApproval never writes role/salary"
+    },
+    {
+      "id": "SEC-UPLOAD-EXE",
+      "name": "Executable .exe upload rejected",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "400 reject",
+      "actual": "HTTP 400 Only PDF, Word (.doc/.docx), or any image allowed",
+      "steps": [
+        "POST /api/upload malware.exe type=documents"
+      ]
+    },
+    {
+      "id": "SEC-UPLOAD-TRAVERSAL",
+      "name": "Path-traversal filename does not 500",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "400 or 200 with sanitized path",
+      "actual": "HTTP 200 {\"success\":true,\"url\":\"https://odzjfokognslsffieakm.supabase.co/storage/v1/object/public/avatars/cmsik4vmi00002psc2m9aox2z/cmsik5508000u2pscae9yij31/1",
+      "steps": [
+        "Upload filename ../../../etc/passwd.jpg"
+      ],
+      "recommendedFix": "Store random server path only (already uses Date.now-random.ext)"
+    },
+    {
+      "id": "SEC-UPLOAD-SVG",
+      "name": "SVG upload with script should be rejected for avatars (XSS risk)",
+      "area": "Security",
+      "status": "FAIL",
+      "severity": "HIGH",
+      "expected": "reject SVG for avatar or sanitize",
+      "actual": "HTTP 200 accepted",
+      "steps": [
+        "POST avatar xss.svg image/svg+xml"
+      ],
+      "recommendedFix": "Remove image/svg+xml from AVATAR_ALLOWED_MIMES or serve with Content-Disposition:attachment"
+    },
+    {
+      "id": "SEC-UPLOAD-UNAUTH",
+      "name": "Upload requires authentication",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "401",
+      "actual": "HTTP 401",
+      "steps": [
+        "POST /api/upload without session"
+      ]
+    },
+    {
+      "id": "SEC-HDR-XCTO",
+      "name": "X-Content-Type-Options present (nosniff)",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "nosniff",
+      "actual": "nosniff",
+      "steps": [
+        "GET /api/health inspect headers"
+      ],
+      "recommendedFix": "Add security headers in next.config or middleware"
+    },
+    {
+      "id": "SEC-HDR-XFO",
+      "name": "X-Frame-Options or CSP frame-ancestors set",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "DENY/SAMEORIGIN or CSP",
+      "actual": "XFO=DENY CSP=none",
+      "steps": [
+        "Inspect response headers"
+      ]
+    },
+    {
+      "id": "SEC-ENV-EXAMPLE",
+      "name": ".env.example does not embed real secrets",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "placeholders only",
+      "actual": "checked",
+      "steps": [
+        "Read .env.example"
+      ]
+    },
+    {
+      "id": "SEC-SERVICE-ROLE-SERVER",
+      "name": "SUPABASE_SERVICE_ROLE_KEY only used server-side helper",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "service role not NEXT_PUBLIC",
+      "actual": "server helper uses SERVICE_ROLE_KEY",
+      "steps": [
+        "Inspect src/lib/supabase.ts"
+      ]
+    },
+    {
+      "id": "SEC-BCRYPT-COMPARE",
+      "name": "Login uses bcrypt.compare (not plaintext compare)",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "bcrypt.compare",
+      "actual": "found",
+      "steps": [
+        "Inspect authorize() in auth.ts"
+      ]
+    },
+    {
+      "id": "SEC-MW-API-AUTH",
+      "name": "Middleware blocks unauthenticated /api (except public)",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "401 for unauthenticated API",
+      "actual": "middleware enforces API auth",
+      "steps": [
+        "Inspect src/middleware.ts"
+      ]
+    },
+    {
+      "id": "SEC-INVALID-TOKEN",
+      "name": "Invalid session token yields 401 without stack traces",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "401 clean JSON",
+      "actual": "HTTP 401 {\"error\":\"Unauthorized\",\"code\":\"UNAUTHORIZED\"}",
+      "steps": [
+        "GET /api/me/profile with bogus session cookie"
+      ]
+    },
+    {
+      "id": "SEC-ME-SCOPE",
+      "name": "/api/me/profile returns only self profile",
+      "area": "Security",
+      "status": "PASS",
+      "expected": "self only",
+      "actual": "status=200 email=ahmed@hcm.com",
+      "steps": [
+        "GET /api/me/profile"
+      ]
+    },
+    {
+      "id": "AUTH-INACTIVE",
+      "name": "Inactive user cannot login",
+      "area": "Auth",
+      "status": "PASS",
+      "expected": "no session",
+      "actual": "rejected",
+      "steps": [
+        "Login inactive e2e.1786101730756@hcm.test"
+      ]
+    },
+    {
+      "id": "SEC-TEMP-PASSWORD",
+      "name": "Employee import uses well-known default temp password (policy risk)",
+      "area": "Security",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "random per-user temp password",
+      "actual": "Welcome@123 / DEFAULT_TEMP_PASSWORD found in src/lib",
+      "steps": [
+        "Inspect employee-import-commit.ts and DEFAULT_TEMP_PASSWORD definition"
+      ],
+      "recommendedFix": "Generate random temp passwords; force change on first login"
+    }
+  ]
+}

@@ -51,8 +51,17 @@ export const NAV_ROLE_MAP: Record<string, readonly Role[]> = {
   "/dashboard/onboarding": HR_ROLES,
   "/dashboard/employees": [...HR_ROLES, "RECRUITER", "DEPT_HEAD", "FINANCE"],
   "/dashboard/attendance": ROLES,
+  "/dashboard/attendance/physical": [
+    ...HR_ROLES,
+    "DEPT_HEAD",
+    "FINANCE",
+    "RECRUITER",
+  ],
+  "/dashboard/attendance/regularization": ROLES,
   "/dashboard/leave": ROLES,
   "/dashboard/payroll": PAYROLL_ROLES,
+  "/dashboard/payroll/payslip-requests": [...HR_ROLES, "FINANCE"],
+  "/dashboard/my-payslips": ROLES,
   "/dashboard/performance": [...APPROVER_ROLES, "EMPLOYEE"],
   "/dashboard/training": ROLES,
   "/dashboard/tasks": ROLES,
@@ -61,9 +70,16 @@ export const NAV_ROLE_MAP: Record<string, readonly Role[]> = {
   "/dashboard/helpdesk": ROLES,
   "/dashboard/hr-letters": HR_ROLES,
   "/dashboard/separation": HR_ROLES,
+  "/dashboard/community": ROLES,
   "/dashboard/alerts": HR_ROLES,
   "/dashboard/reports": [...HR_ROLES, "FINANCE", "DEPT_HEAD"],
-  "/dashboard/settings": HR_ROLES,
+  "/dashboard/settings": ROLES,
+  "/dashboard/settings/profile-requests": HR_ROLES,
+  "/dashboard/settings/departments": HR_ROLES,
+  "/dashboard/settings/positions": HR_ROLES,
+  "/dashboard/settings/leave-types": HR_ROLES,
+  "/dashboard/settings/holidays": HR_ROLES,
+  "/dashboard/settings/letters": HR_ROLES,
 };
 
 export function canAccessPath(role: string, pathname: string): boolean {
@@ -97,16 +113,52 @@ export const EXPORT_MODULE_ROLES: Record<string, readonly string[]> = {
 
 /** Sensitive dashboard route prefixes that need server-side role redirect */
 export const PAGE_ROLE_GUARDS: { prefix: string; roles: readonly string[] }[] = [
-  { prefix: "/dashboard/settings", roles: HR_ROLES },
+  // Company admin sub-settings stay HR-only (longer prefixes win)
+  { prefix: "/dashboard/settings/departments", roles: HR_ROLES },
+  { prefix: "/dashboard/settings/positions", roles: HR_ROLES },
+  { prefix: "/dashboard/settings/leave-types", roles: HR_ROLES },
+  { prefix: "/dashboard/settings/holidays", roles: HR_ROLES },
+  { prefix: "/dashboard/settings/letters", roles: HR_ROLES },
+  { prefix: "/dashboard/settings/profile-requests", roles: HR_ROLES },
+  // Main settings = My Profile for everyone
+  { prefix: "/dashboard/settings", roles: ROLES },
   { prefix: "/dashboard/payroll", roles: PAYROLL_ROLES },
   { prefix: "/dashboard/separation", roles: HR_ROLES },
   { prefix: "/dashboard/manpower", roles: HR_ROLES },
   { prefix: "/dashboard/hr-letters", roles: HR_ROLES },
   { prefix: "/dashboard/alerts", roles: HR_ROLES },
   { prefix: "/dashboard/onboarding", roles: HR_ROLES },
+  { prefix: "/dashboard/employees/import", roles: [...HR_ROLES, "RECRUITER"] },
   { prefix: "/dashboard/employees/new", roles: [...HR_ROLES, "RECRUITER"] },
+  // Directory / profiles — not for EMPLOYEE (ESS must not see coworker PII)
+  {
+    prefix: "/dashboard/employees",
+    roles: [...HR_ROLES, "RECRUITER", "DEPT_HEAD", "FINANCE"],
+  },
   { prefix: "/dashboard/recruitment", roles: RECRUIT_ROLES },
   { prefix: "/dashboard/reports", roles: [...HR_ROLES, "FINANCE", "DEPT_HEAD"] },
+  { prefix: "/dashboard/performance/new", roles: APPROVER_ROLES },
+  { prefix: "/dashboard/training/new", roles: HR_ROLES },
+  // HR bulk mark / calendar — employees use ESS clock on /dashboard/attendance
+  {
+    prefix: "/dashboard/attendance/mark",
+    roles: [...HR_ROLES, "DEPT_HEAD", "FINANCE", "RECRUITER"],
+  },
+  {
+    prefix: "/dashboard/attendance/calendar",
+    roles: [...HR_ROLES, "DEPT_HEAD", "FINANCE", "RECRUITER"],
+  },
+  {
+    prefix: "/dashboard/attendance/physical",
+    roles: [...HR_ROLES, "DEPT_HEAD", "FINANCE", "RECRUITER"],
+  },
+  // Regularization: all roles (employees submit; HR reviews in-page)
+  { prefix: "/dashboard/attendance/regularization", roles: ROLES },
+  { prefix: "/dashboard/my-payslips", roles: ROLES },
+  {
+    prefix: "/dashboard/payroll/payslip-requests",
+    roles: [...HR_ROLES, "FINANCE"],
+  },
 ];
 
 export function pageRolesForPath(pathname: string): readonly string[] | null {

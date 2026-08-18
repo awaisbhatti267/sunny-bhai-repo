@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Calendar } from "lucide-react";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 type LT = { id: string; name: string; description: string; daysAllowed: number; isPaid: boolean; requests: number };
 
@@ -77,8 +78,8 @@ export function LeaveTypeManager({ leaveTypes }: { leaveTypes: LT[] }) {
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Leave Type", "Days/Year", "Paid?", "Total Requests", "Actions"].map(h => (
@@ -118,7 +119,7 @@ export function LeaveTypeManager({ leaveTypes }: { leaveTypes: LT[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ResponsiveTable>
     </div>
   );
 }

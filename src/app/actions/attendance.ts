@@ -70,6 +70,7 @@ export async function markAttendanceAction(input: {
       return {
         ok: false,
         error: "Cannot mark attendance: employee has approved leave on this date",
+        
       };
     }
 

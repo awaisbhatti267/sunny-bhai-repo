@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     const letter = await db.hRLetter.create({
       data: {
         employeeId,
+        companyId: tenant.companyId,
         type,
         subject,
         content,

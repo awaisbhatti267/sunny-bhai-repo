@@ -19,14 +19,15 @@ export type RevalidateModule =
   | "alerts"
   | "reports"
   | "performance"
-  | "separation";
+  | "separation"
+  | "community";
 
 const MODULE_PATHS: Record<RevalidateModule, string[]> = {
   leave: ["/dashboard/leave"],
   expense: ["/dashboard/expense"],
   travel: ["/dashboard/travel"],
   tickets: ["/dashboard/helpdesk"],
-  tasks: ["/dashboard/tasks"],
+  tasks: ["/dashboard/tasks", "/dashboard/tasks/daily"],
   attendance: ["/dashboard/attendance", "/dashboard/attendance/mark", "/dashboard/attendance/calendar"],
   payroll: ["/dashboard/payroll"],
   holidays: ["/dashboard/settings"],
@@ -41,6 +42,7 @@ const MODULE_PATHS: Record<RevalidateModule, string[]> = {
   reports: ["/dashboard/reports"],
   performance: ["/dashboard/performance"],
   separation: ["/dashboard/separation"],
+  community: ["/dashboard/community"],
 };
 
 /** Invalidate RSC segments for a module (and optional detail path). */
@@ -55,4 +57,6 @@ export function revalidateModule(
     revalidatePath(path);
   }
   revalidateTag(module, "max");
+  // Dashboard home aggregates share this tag (see dashboard-cache.ts)
+  revalidateTag("dash-stats", "max");
 }

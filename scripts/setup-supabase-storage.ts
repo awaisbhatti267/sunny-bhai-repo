@@ -1,5 +1,5 @@
 /**
- * Creates public Storage buckets used by /api/upload.
+ * Creates / updates public Storage buckets used by uploads.
  * Requires NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env
  *
  * Run: npm run db:setup-storage
@@ -7,6 +7,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "fs";
 import { resolve } from "path";
+import {
+  AVATAR_ALLOWED_MIMES,
+  DOCUMENTS_ALLOWED_MIMES,
+} from "../src/lib/upload-allowed";
 
 function loadEnv() {
   try {
@@ -31,7 +35,23 @@ function loadEnv() {
   }
 }
 
-const BUCKETS = ["avatars", "cnic", "documents"] as const;
+const BUCKET_CONFIG: Record<
+  string,
+  { allowedMimeTypes: string[]; fileSizeLimit: number }
+> = {
+  avatars: {
+    allowedMimeTypes: [...AVATAR_ALLOWED_MIMES],
+    fileSizeLimit: 5 * 1024 * 1024,
+  },
+  cnic: {
+    allowedMimeTypes: [...AVATAR_ALLOWED_MIMES],
+    fileSizeLimit: 5 * 1024 * 1024,
+  },
+  documents: {
+    allowedMimeTypes: [...DOCUMENTS_ALLOWED_MIMES],
+    fileSizeLimit: 10 * 1024 * 1024,
+  },
+};
 
 async function main() {
   loadEnv();
@@ -49,25 +69,30 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: existing, error: listError } = await supabase.storage.listBuckets();
+  const { data: existing, error: listError } =
+    await supabase.storage.listBuckets();
   if (listError) throw listError;
 
   const names = new Set((existing ?? []).map((b) => b.name));
 
-  for (const name of BUCKETS) {
-    if (names.has(name)) {
-      console.log(`Bucket already exists: ${name}`);
-      continue;
+  for (const [name, cfg] of Object.entries(BUCKET_CONFIG)) {
+    if (!names.has(name)) {
+      const { error } = await supabase.storage.createBucket(name, {
+        public: true,
+        fileSizeLimit: cfg.fileSizeLimit,
+        allowedMimeTypes: cfg.allowedMimeTypes,
+      });
+      if (error) throw error;
+      console.log(`Created public bucket: ${name}`);
+    } else {
+      const { error } = await supabase.storage.updateBucket(name, {
+        public: true,
+        fileSizeLimit: cfg.fileSizeLimit,
+        allowedMimeTypes: cfg.allowedMimeTypes,
+      });
+      if (error) throw error;
+      console.log(`Updated bucket MIME types: ${name}`);
     }
-
-    const { error } = await supabase.storage.createBucket(name, {
-      public: true,
-      fileSizeLimit: 5 * 1024 * 1024,
-      allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/jpg"],
-    });
-
-    if (error) throw error;
-    console.log(`Created public bucket: ${name}`);
   }
 
   console.log("Storage setup complete.");

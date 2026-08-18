@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Plus, Trash2, Calendar } from "lucide-react";
 import { createHolidayAction, deleteHolidayAction } from "@/app/actions/holidays";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 type Holiday = {
   id: string;
@@ -120,8 +121,8 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Holiday", "Date", "Recurring", "Actions"].map((h) => (
@@ -178,7 +179,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
             )}
           </tbody>
         </table>
-      </div>
+      </ResponsiveTable>
     </div>
   );
 }

@@ -1,16 +1,22 @@
-import { auth } from "@/lib/auth";
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
+import { authConfig } from "@/lib/auth.config";
 import { pageRolesForPath } from "@/lib/rbac";
+
+/** Edge-only auth — no Prisma / bcrypt (see auth.config.ts). */
+const { auth } = NextAuth(authConfig);
 
 function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname.startsWith("/demo") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/careers") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/register") ||
     pathname.startsWith("/api/careers") ||
+    pathname.startsWith("/api/leads") ||
     pathname === "/api/health"
   );
 }
@@ -29,6 +35,21 @@ export default auth((req) => {
         { status: 401 }
       );
     }
+    const mustChange = !!(req.auth?.user as { mustChangePassword?: boolean } | undefined)
+      ?.mustChangePassword;
+    if (
+      mustChange &&
+      !pathname.startsWith("/api/auth/change-password") &&
+      !pathname.startsWith("/api/auth/")
+    ) {
+      return NextResponse.json(
+        {
+          error: "Password change required before using the API",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     return NextResponse.next();
   }
 
@@ -36,6 +57,17 @@ export default auth((req) => {
     if (!loggedIn) {
       const url = new URL("/login", req.nextUrl.origin);
       url.searchParams.set("callbackUrl", pathname);
+      return NextResponse.redirect(url);
+    }
+
+    const mustChange = !!(req.auth?.user as { mustChangePassword?: boolean } | undefined)
+      ?.mustChangePassword;
+    if (
+      mustChange &&
+      !pathname.startsWith("/dashboard/settings")
+    ) {
+      const url = new URL("/dashboard/settings", req.nextUrl.origin);
+      url.searchParams.set("forcePassword", "1");
       return NextResponse.redirect(url);
     }
 

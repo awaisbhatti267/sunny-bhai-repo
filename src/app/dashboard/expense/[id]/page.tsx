@@ -60,7 +60,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
           <span className={`text-sm px-3 py-1 rounded-full font-semibold ${catColors[claim.category] ?? "bg-slate-100 text-slate-700"}`}>{claim.category}</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
           <div>
             <p className="text-xs text-slate-500 mb-0.5">Amount</p>
             <p className="text-2xl font-bold text-slate-800">{formatCurrency(claim.amount)}</p>

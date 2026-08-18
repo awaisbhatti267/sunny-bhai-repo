@@ -55,41 +55,192 @@ export async function leaveChargeableDays(
   return Math.max(0, total - hits);
 }
 
+export type LeaveBalance = {
+  allowed: number;
+  /** APPROVED days in year (for encashment / F&F). */
+  usedApproved: number;
+  /** PENDING days reserved so remaining updates before HR approves. */
+  usedPending: number;
+  /** usedApproved + usedPending */
+  used: number;
+  /** Year pool left after approved + pending. */
+  remaining: number;
+  /** APPROVED + PENDING days overlapping the current calendar month. */
+  usedThisMonth: number;
+  isPaid: boolean;
+  year: number;
+  month: number;
+};
+
+const emptyBalance = (year: number, month: number): LeaveBalance => ({
+  allowed: 0,
+  usedApproved: 0,
+  usedPending: 0,
+  used: 0,
+  remaining: 0,
+  usedThisMonth: 0,
+  isPaid: true,
+  year,
+  month,
+});
+
+function overlapsMonth(
+  from: Date,
+  to: Date,
+  monthStart: Date,
+  monthEnd: Date
+) {
+  return from <= monthEnd && to >= monthStart;
+}
+
+/** Year pool balance; PENDING reserves days so cards update on each request. */
 export async function getLeaveBalance(params: {
   employeeId: string;
   leaveTypeId: string;
   year?: number;
-}): Promise<{ allowed: number; used: number; remaining: number; isPaid: boolean }> {
-  const year = params.year ?? new Date().getFullYear();
-  const leaveType = await db.leaveType.findUnique({
-    where: { id: params.leaveTypeId },
-  });
-  if (!leaveType) {
-    return { allowed: 0, used: 0, remaining: 0, isPaid: true };
-  }
+  /** 1–12; defaults to current month (for usedThisMonth). */
+  month?: number;
+}): Promise<LeaveBalance> {
+  const now = new Date();
+  const year = params.year ?? now.getFullYear();
+  const month = params.month ?? now.getMonth() + 1;
 
   const yearStart = new Date(year, 0, 1);
   const yearEnd = new Date(year, 11, 31, 23, 59, 59);
+  const monthStart = new Date(year, month - 1, 1);
+  const monthEnd = new Date(year, month, 0, 23, 59, 59);
 
-  const approved = await db.leaveRequest.aggregate({
+  // 2 round-trips (was 4): leave type + one row fetch for aggregates
+  const [leaveType, rows] = await Promise.all([
+    db.leaveType.findUnique({
+      where: { id: params.leaveTypeId },
+      select: { allowedDays: true, isPaid: true },
+    }),
+    db.leaveRequest.findMany({
+      where: {
+        employeeId: params.employeeId,
+        leaveTypeId: params.leaveTypeId,
+        status: { in: ["APPROVED", "PENDING"] },
+        fromDate: { lte: yearEnd },
+        toDate: { gte: yearStart },
+      },
+      select: {
+        status: true,
+        totalDays: true,
+        fromDate: true,
+        toDate: true,
+      },
+    }),
+  ]);
+
+  if (!leaveType) return emptyBalance(year, month);
+
+  let usedApproved = 0;
+  let usedPending = 0;
+  let usedThisMonth = 0;
+  for (const r of rows) {
+    const days = r.totalDays || 0;
+    if (r.status === "APPROVED") usedApproved += days;
+    else if (r.status === "PENDING") usedPending += days;
+    if (overlapsMonth(r.fromDate, r.toDate, monthStart, monthEnd)) {
+      usedThisMonth += days;
+    }
+  }
+
+  const used = usedApproved + usedPending;
+  const remaining = Math.max(0, leaveType.allowedDays - used);
+
+  return {
+    allowed: leaveType.allowedDays,
+    usedApproved,
+    usedPending,
+    used,
+    remaining,
+    usedThisMonth,
+    isPaid: leaveType.isPaid,
+    year,
+    month,
+  };
+}
+
+/**
+ * Batch balances for many leave types in **one** leave-request query
+ * (+ in-memory leave type metadata). Used by LeaveBalanceBoard.
+ */
+export async function getLeaveBalancesForTypes(params: {
+  employeeId: string;
+  leaveTypes: {
+    id: string;
+    allowedDays: number;
+    isPaid: boolean;
+  }[];
+  year?: number;
+  month?: number;
+}): Promise<Map<string, LeaveBalance>> {
+  const now = new Date();
+  const year = params.year ?? now.getFullYear();
+  const month = params.month ?? now.getMonth() + 1;
+  const yearStart = new Date(year, 0, 1);
+  const yearEnd = new Date(year, 11, 31, 23, 59, 59);
+  const monthStart = new Date(year, month - 1, 1);
+  const monthEnd = new Date(year, month, 0, 23, 59, 59);
+
+  const typeIds = params.leaveTypes.map((t) => t.id);
+  const out = new Map<string, LeaveBalance>();
+  for (const t of params.leaveTypes) {
+    out.set(t.id, {
+      allowed: t.allowedDays,
+      usedApproved: 0,
+      usedPending: 0,
+      used: 0,
+      remaining: t.allowedDays,
+      usedThisMonth: 0,
+      isPaid: t.isPaid,
+      year,
+      month,
+    });
+  }
+  if (typeIds.length === 0) return out;
+
+  const rows = await db.leaveRequest.findMany({
     where: {
       employeeId: params.employeeId,
-      leaveTypeId: params.leaveTypeId,
-      status: "APPROVED",
+      leaveTypeId: { in: typeIds },
+      status: { in: ["APPROVED", "PENDING"] },
       fromDate: { lte: yearEnd },
       toDate: { gte: yearStart },
     },
-    _sum: { totalDays: true },
+    select: {
+      leaveTypeId: true,
+      status: true,
+      totalDays: true,
+      fromDate: true,
+      toDate: true,
+    },
   });
 
-  const used = approved._sum.totalDays || 0;
-  const remaining = Math.max(0, leaveType.allowedDays - used);
-  return {
-    allowed: leaveType.allowedDays,
-    used,
-    remaining,
-    isPaid: leaveType.isPaid,
-  };
+  for (const r of rows) {
+    const bal = out.get(r.leaveTypeId);
+    if (!bal) continue;
+    const days = r.totalDays || 0;
+    if (r.status === "APPROVED") bal.usedApproved += days;
+    else if (r.status === "PENDING") bal.usedPending += days;
+    if (overlapsMonth(r.fromDate, r.toDate, monthStart, monthEnd)) {
+      bal.usedThisMonth += days;
+    }
+  }
+
+  for (const bal of out.values()) {
+    bal.used = bal.usedApproved + bal.usedPending;
+    bal.remaining = Math.max(0, bal.allowed - bal.used);
+  }
+  return out;
+}
+
+/** True when leave type is typically long-duration (maternity / unpaid / etc.). */
+export function isLongLeaveType(name: string, allowedDays: number): boolean {
+  if (allowedDays >= 30) return true;
+  return /matern|patern|unpaid|sabbatical|long/i.test(name);
 }
 
 export async function hasOverlappingLeave(params: {

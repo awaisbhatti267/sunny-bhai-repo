@@ -4,6 +4,14 @@
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
+  /* Company brand tokens (overridden per-tenant in dashboard layout) */
+  --brand-primary: #2563eb;
+  --brand-secondary: #0f172a;
+  --brand-primary-hover: #1d4ed8;
+  --brand-primary-soft: rgba(37, 99, 235, 0.12);
+  --brand-primary-ring: rgba(37, 99, 235, 0.22);
+  --brand-on-primary: #ffffff;
+  --brand-on-secondary: #ffffff;
   color-scheme: light;
 }
 
@@ -66,9 +74,31 @@ textarea:-webkit-autofill {
 }
 
 .form-input:focus {
-  border-color: #3b82f6;
+  border-color: var(--brand-primary);
   background: #ffffff !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  box-shadow: 0 0 0 3px var(--brand-primary-ring);
+}
+
+/* Brand utility classes — prefer these over hardcoded blue-* for accents */
+.bg-brand {
+  background-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+.bg-brand:hover {
+  background-color: var(--brand-primary-hover);
+}
+.bg-brand-soft {
+  background-color: var(--brand-primary-soft);
+  color: var(--brand-primary);
+}
+.text-brand {
+  color: var(--brand-primary);
+}
+.border-brand {
+  border-color: var(--brand-primary);
+}
+.ring-brand:focus {
+  --tw-ring-color: var(--brand-primary-ring);
 }
 
 .form-input::placeholder {
@@ -103,10 +133,70 @@ main {
   background: #94a3b8;
 }
 
-/* Print */
+/* Print — document only (hide dashboard chrome) */
 @media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+
+  html,
   body {
-    background: white;
-    color: black;
+    background: white !important;
+    color: black !important;
+  }
+
+  .no-print,
+  aside,
+  header,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  body,
+  main,
+  .flex {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  /* Force blue letterhead / colored backgrounds in Print & Save as PDF */
+  .print-document,
+  .print-document * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  .print-document {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    max-width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .print-letterhead {
+    background-image: none !important;
+    background-color: #1e3a8a !important; /* blue-900 solid — gradients often strip on print */
+    color: #ffffff !important;
+  }
+
+  .print-letterhead * {
+    color: inherit !important;
+  }
+
+  .print-accent-bar {
+    background-image: none !important;
+    background-color: #2563eb !important; /* blue-600 */
   }
 }

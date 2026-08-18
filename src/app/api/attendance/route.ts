@@ -11,6 +11,10 @@ import {
   hasApprovedLeaveOnDate,
   isLateCheckIn,
 } from "@/lib/hr-rules";
+import {
+  finalizePresenceOnCheckOut,
+  startPresenceOnCheckIn,
+} from "@/lib/attendance-presence";
 import { parseBody, serverError } from "@/lib/validate";
 import { attendanceCreateSchema } from "@/lib/validators";
 
@@ -66,14 +70,16 @@ export async function POST(req: Request) {
 
     let workHours: number | null = null;
     let overtime: number | null = null;
+    let spanHours: number | null = null;
     let finalStatus = status || "PRESENT";
 
     const checkInDate = combineDateTime(day, checkIn);
     const checkOutDate = combineDateTime(day, checkOut);
 
     if (checkInDate && checkOutDate) {
-      workHours =
+      spanHours =
         (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
+      workHours = spanHours;
       overtime = calcOvertime(workHours, workingHours);
     }
 
@@ -85,27 +91,59 @@ export async function POST(req: Request) {
       where: { employeeId_date: { employeeId, date: day } },
       create: {
         employeeId,
+        companyId: tenant.companyId,
         date: day,
         checkIn: checkInDate,
         checkOut: checkOutDate,
         workHours,
+        spanHours,
         overtime,
         status: finalStatus,
         notes: notes || null,
       },
       update: {
+        companyId: tenant.companyId,
         checkIn: checkInDate,
         checkOut: checkOutDate,
         workHours,
+        spanHours,
         overtime,
         status: finalStatus,
         notes: notes || null,
       },
     });
 
+    const me = await db.employee.findFirst({
+      where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
+      select: { id: true },
+    });
+    const isSelf = me?.id === employeeId;
+
+    if (isSelf && checkInDate && !checkOutDate) {
+      await startPresenceOnCheckIn({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+      });
+    }
+
+    if (isSelf && checkInDate && checkOutDate) {
+      await finalizePresenceOnCheckOut({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+      });
+    }
+
+    const fresh = await db.attendance.findUnique({
+      where: { id: attendance.id },
+    });
+
     const { revalidateModule } = await import("@/lib/revalidate");
     revalidateModule("attendance");
-    return Response.json({ success: true, attendance });
+    return Response.json({ success: true, attendance: fresh ?? attendance });
   } catch (err) {
     return serverError("attendance", err, "Failed to mark attendance");
   }

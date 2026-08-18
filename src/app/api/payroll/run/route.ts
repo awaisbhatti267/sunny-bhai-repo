@@ -100,6 +100,7 @@ export async function POST(req: Request) {
       const netPay = Math.round(taxable - tax);
       return {
         employeeId: emp.id,
+        companyId: tenant.companyId,
         month,
         year,
         basicSalary: emp.basicSalary,

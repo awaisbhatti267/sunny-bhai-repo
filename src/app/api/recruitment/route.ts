@@ -1,8 +1,27 @@
 import { db } from "@/lib/db";
 import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
-import { assertDeptInTenant } from "@/lib/tenant";
+import { assertDeptInTenant, companyTenantWhere } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { jobPostingSchema } from "@/lib/validators";
+
+export async function GET() {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+  const roleErr = await requireRoles(tenant, [...HR_ROLES, "RECRUITER"]);
+  if (roleErr) return roleErr;
+
+  try {
+    const jobs = await db.jobPosting.findMany({
+      where: companyTenantWhere(tenant.companyId),
+      include: { department: { select: { id: true, name: true } } },
+      orderBy: { postedAt: "desc" },
+      take: 200,
+    });
+    return Response.json({ success: true, jobs });
+  } catch (err) {
+    return serverError("recruitment/GET", err, "Failed to list jobs");
+  }
+}
 
 export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();

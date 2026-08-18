@@ -1,13 +1,19 @@
+import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { DeptManager } from "@/components/settings/DeptManager";
 import { getTenant, companyTenantWhere } from "@/lib/tenant";
+
+const DeptManager = dynamic(
+  () => import("@/components/settings/DeptManager").then((m) => m.DeptManager),
+  { loading: () => <div className="h-48 animate-pulse rounded-xl bg-slate-100" /> }
+);
 
 export default async function DepartmentsPage() {
   const tenant = await getTenant();
   const departments = await db.department.findMany({
-    where: companyTenantWhere(tenant?.companyId ?? null),    include: { _count: { select: { employees: true, positions: true } } },
+    where: companyTenantWhere(tenant?.companyId ?? null),
+    include: { _count: { select: { employees: true, positions: true } } },
     orderBy: { name: "asc" },
   });
   return (

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Briefcase } from "lucide-react";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 type Position = { id: string; title: string; code: string; level: string; departmentId: string; departmentName: string; employees: number; minSalary: number | null; maxSalary: number | null };
 type Dept = { id: string; name: string };
@@ -100,8 +101,8 @@ export function PositionManager({ positions, departments }: { positions: Positio
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Position", "Department", "Level", "Employees", "Salary Range", "Actions"].map(h => (
@@ -138,7 +139,7 @@ export function PositionManager({ positions, departments }: { positions: Positio
             ))}
           </tbody>
         </table>
-      </div>
+      </ResponsiveTable>
     </div>
   );
 }

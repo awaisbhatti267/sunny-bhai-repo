@@ -4,6 +4,7 @@ import {
   apiError,
   requireSelfOrRoles,
   requireTenant,
+  resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
@@ -17,15 +18,21 @@ export async function POST(req: Request) {
     const parsed = await parseBody(req, travelCreateSchema);
     if (!parsed.ok) return parsed.error;
     const {
-      employeeId,
+      employeeId: bodyEmployeeId,
       destination,
       purpose,
       departureDate,
       returnDate,
       departDate,
+      transport,
+      accommodation,
       estimatedCost,
       notes,
     } = parsed.data;
+
+    const resolved = await resolveEssEmployeeId(tenant, bodyEmployeeId);
+    if (resolved.error) return resolved.error;
+    const employeeId = resolved.employeeId;
 
     const leaveDate = departureDate || departDate;
 
@@ -42,16 +49,22 @@ export async function POST(req: Request) {
     const travel = await db.travelRequest.create({
       data: {
         employeeId,
+        companyId: tenant.companyId,
         destination,
         purpose: purpose || "",
         departureDate: dep,
         departDate: dep,
         returnDate: ret,
+        transport: transport || null,
+        accommodation: accommodation || null,
         estimatedCost: estimatedCost != null ? Number(estimatedCost) : null,
         notes: notes || null,
         status: "PENDING",
       },
     });
+
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("travel", ["/dashboard"]);
 
     return Response.json({ success: true, travel });
   } catch (err) {

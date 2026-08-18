@@ -31,6 +31,7 @@ const EMPTY = {
   gender: "", nationalId: "", profileNote: "",
   departmentId: "", positionId: "", joiningDate: "", confirmationDate: "",
   employmentType: "FULL_TIME", workLocation: "ON_SITE", status: "ACTIVE",
+  biometricPin: "",
   basicSalary: "", managerId: "",
   address: "", city: "", country: "Pakistan",
   bankName: "", bankAccount: "",
@@ -45,6 +46,10 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [createdLogin, setCreatedLogin] = useState<{
+    email: string;
+    temporaryPassword: string;
+  } | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
@@ -105,8 +110,16 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
+      if (!employeeId && data.temporaryPassword) {
+        setCreatedLogin({
+          email: form.email.trim().toLowerCase(),
+          temporaryPassword: data.temporaryPassword,
+        });
+      }
       setSuccess(true);
-      setTimeout(() => router.push("/dashboard/employees"), 1500);
+      if (employeeId || !data.temporaryPassword) {
+        setTimeout(() => router.push("/dashboard/employees"), 1500);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -116,12 +129,37 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
 
   if (success) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center">
+      <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center max-w-lg mx-auto">
         <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <CheckCircle className="w-9 h-9 text-green-600" />
         </div>
-        <h2 className="text-lg font-bold text-slate-800">Employee {employeeId ? "Updated" : "Added"} Successfully!</h2>
-        <p className="text-sm text-slate-500 mt-1">Redirecting to employee list...</p>
+        <h2 className="text-lg font-bold text-slate-800">
+          Employee {employeeId ? "Updated" : "Added"} Successfully!
+        </h2>
+        {createdLogin ? (
+          <div className="mt-5 text-left bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 space-y-2">
+            <p className="text-sm font-semibold text-amber-900">Login credentials (share with employee)</p>
+            <p className="text-sm text-amber-900">
+              Email: <span className="font-mono font-bold">{createdLogin.email}</span>
+            </p>
+            <p className="text-sm text-amber-900">
+              Password:{" "}
+              <span className="font-mono font-bold">{createdLogin.temporaryPassword}</span>
+            </p>
+            <p className="text-xs text-amber-700">
+              Default temp password for new employees. They should change it after first login.
+            </p>
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard/employees")}
+              className="mt-2 w-full text-sm font-medium bg-blue-600 text-white rounded-xl px-4 py-2.5 hover:bg-blue-700"
+            >
+              Back to employees
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500 mt-1">Redirecting to employee list...</p>
+        )}
       </div>
     );
   }
@@ -184,6 +222,12 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
               ]} />
             <SelectField label="Reporting Manager" value={form.managerId} onChange={v => set("managerId", v)}
               options={[{ value: "", label: "None / Self" }, ...managers.map(m => ({ value: m.id, label: `${m.firstName} ${m.lastName} (${m.empCode})` }))]} />
+            <Field
+              label="Biometric PIN (device User ID)"
+              value={form.biometricPin}
+              onChange={(v) => set("biometricPin", v)}
+              placeholder="Leave blank = use empCode"
+            />
           </div>
         )}
 
@@ -233,7 +277,7 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
               <div className="flex items-center gap-5">
                 <div className="w-24 h-24 bg-slate-100 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 flex items-center justify-center flex-shrink-0">
                   {form.avatar
-                    ? <Image src={form.avatar} alt="avatar" width={96} height={96} className="w-full h-full object-cover" />
+                    ? <Image src={form.avatar} alt="avatar" width={96} height={96} className="w-full h-full object-cover object-[center_calc(20%+4px)]" />
                     : <Camera className="w-8 h-8 text-slate-400" />}
                 </div>
                 <div>

@@ -73,7 +73,7 @@ export default async function SeparationDetailPage({ params }: { params: Promise
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-4 p-4 bg-slate-50 rounded-xl mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-slate-50 rounded-xl mb-4">
           <div>
             <p className="text-xs text-slate-500 mb-0.5">Clearance</p>
             <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${getStatusColor(record.clearanceStatus)}`}>{record.clearanceStatus}</span>

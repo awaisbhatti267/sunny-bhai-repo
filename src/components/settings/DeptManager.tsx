@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { Plus, Trash2, Building2 } from "lucide-react";
 import { createDepartmentAction, deleteDepartmentAction } from "@/app/actions/settings";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 type Dept = { id: string; name: string; code: string; description: string; employees: number; positions: number };
 
@@ -72,8 +73,8 @@ export function DeptManager({ departments }: { departments: Dept[] }) {
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Department", "Code", "Employees", "Positions", "Actions"].map(h => (
@@ -109,7 +110,7 @@ export function DeptManager({ departments }: { departments: Dept[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ResponsiveTable>
     </div>
   );
 }

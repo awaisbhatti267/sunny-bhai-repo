@@ -4,6 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Trash2, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import {
+  DOCUMENTS_ACCEPT,
+  DOCUMENTS_UPLOAD_HINT,
+} from "@/lib/upload-allowed";
 
 type Doc = {
   id: string;
@@ -103,7 +107,7 @@ export function EmployeeDocumentsPanel({
             {loading ? "Uploading..." : "Upload"}
             <input
               type="file"
-              accept="image/*,.pdf"
+              accept={DOCUMENTS_ACCEPT}
               className="hidden"
               disabled={loading}
               onChange={upload}
@@ -111,6 +115,10 @@ export function EmployeeDocumentsPanel({
           </label>
         </div>
       </div>
+
+      <p className="text-[11px] text-slate-500">
+        Accepted: {DOCUMENTS_UPLOAD_HINT} (max 10MB)
+      </p>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 

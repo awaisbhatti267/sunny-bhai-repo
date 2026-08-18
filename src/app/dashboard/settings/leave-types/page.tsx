@@ -1,13 +1,20 @@
+import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { LeaveTypeManager } from "@/components/settings/LeaveTypeManager";
 import { getTenant, companyTenantWhere } from "@/lib/tenant";
+
+const LeaveTypeManager = dynamic(
+  () =>
+    import("@/components/settings/LeaveTypeManager").then((m) => m.LeaveTypeManager),
+  { loading: () => <div className="h-48 animate-pulse rounded-xl bg-slate-100" /> }
+);
 
 export default async function LeaveTypesPage() {
   const tenant = await getTenant();
   const leaveTypes = await db.leaveType.findMany({
-    where: companyTenantWhere(tenant?.companyId ?? null),    include: { _count: { select: { leaveRequests: true } } },
+    where: companyTenantWhere(tenant?.companyId ?? null),
+    include: { _count: { select: { leaveRequests: true } } },
     orderBy: { name: "asc" },
   });
   return (

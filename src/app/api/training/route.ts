@@ -1,7 +1,26 @@
 import { db } from "@/lib/db";
 import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
+import { companyTenantWhere } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { trainingCourseSchema } from "@/lib/validators";
+
+export async function GET() {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+  const roleErr = await requireRoles(tenant, [...HR_ROLES]);
+  if (roleErr) return roleErr;
+
+  try {
+    const courses = await db.trainingCourse.findMany({
+      where: companyTenantWhere(tenant.companyId),
+      orderBy: { startDate: "desc" },
+      take: 200,
+    });
+    return Response.json({ success: true, courses });
+  } catch (err) {
+    return serverError("training/GET", err, "Failed to list courses");
+  }
+}
 
 export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();

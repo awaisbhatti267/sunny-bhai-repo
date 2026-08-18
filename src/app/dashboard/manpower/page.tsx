@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import dynamic from "next/dynamic";
 import { formatCurrency } from "@/lib/utils";
 import { requirePageTenant, companyTenantWhere, employeeTenantWhere } from "@/lib/tenant";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 const ManpowerPlanForm = dynamic(
   () => import("@/components/manpower/ManpowerPlanForm").then((m) => m.ManpowerPlanForm),
@@ -124,8 +125,8 @@ export default async function ManpowerPage() {
       {/* Positions Table */}
       <div>
         <h2 className="text-sm font-semibold text-slate-700 mb-3">Position Overview</h2>
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
+        <ResponsiveTable>
+          <table className="w-full text-sm min-w-[720px]">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 {["Position", "Department", "Level", "Filled / Total", "Salary Range"].map(h => (
@@ -163,7 +164,7 @@ export default async function ManpowerPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ResponsiveTable>
       </div>
     </div>
   );

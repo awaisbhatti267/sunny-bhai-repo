@@ -27,9 +27,18 @@ export async function POST(req: Request) {
     }
 
     const hashed = await bcrypt.hash(newPassword, 12);
-    await db.user.update({ where: { id: user.id }, data: { password: hashed } });
+    const updated = await db.user.update({
+      where: { id: user.id },
+      data: { password: hashed, mustChangePassword: false },
+      select: { mustChangePassword: true },
+    });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      mustChangePassword: updated.mustChangePassword,
+      /** Client should re-login so JWT drops the force-password flag */
+      reloginRequired: true,
+    });
   } catch (err) {
     return serverError("auth/change-password", err, "Failed to change password");
   }

@@ -7,6 +7,7 @@ import {
 } from "@/lib/action-auth";
 import { revalidateModule } from "@/lib/revalidate";
 import { employeeTenantWhere } from "@/lib/tenant";
+import { resolveTaskAssignContext } from "@/lib/task-scope";
 
 async function findTaskInTenant(id: string, companyId: string) {
   return db.task.findFirst({
@@ -30,6 +31,28 @@ export async function updateTaskStatusAction(
   try {
     const existing = await findTaskInTenant(taskId, tenant.companyId);
     if (!existing) return { ok: false, error: "Task not found" };
+
+    const ctx = await resolveTaskAssignContext(tenant);
+    const isManager = ctx.scope === "COMPANY" || ctx.scope === "TEAM";
+    const isAssignee = ctx.myEmployeeId === existing.assigneeId;
+
+    // Employees must use Submit Work — cannot jump to DONE/REVIEW via raw status
+    if (!isManager && isAssignee) {
+      if (status === "DONE" || status === "REVIEW") {
+        return {
+          ok: false,
+          error: "Use Submit Work to send this task for review",
+        };
+      }
+      if (status === "CANCELLED") {
+        return { ok: false, error: "Only a manager can cancel this task" };
+      }
+    }
+
+    // Non-managers who aren't assignee shouldn't change status
+    if (!isManager && !isAssignee) {
+      return { ok: false, error: "Not allowed" };
+    }
 
     await db.task.update({
       where: { id: taskId },

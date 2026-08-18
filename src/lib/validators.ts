@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { ROLES } from "./rbac";
 
+export {
+  changePasswordSchema,
+  leaveCreateSchema,
+  expenseCreateSchema,
+  zodErrorMessage,
+} from "./schemas/client-forms";
+
 export const RoleSchema = z.enum(ROLES);
 
 const nonempty = (msg: string) => z.string().trim().min(1, msg);
@@ -17,13 +24,22 @@ const dateLike = z.union([
   z.date(),
 ]);
 
-const money = z.coerce.number().finite("Invalid amount");
-const positiveMoney = z.coerce.number().finite().nonnegative("Amount must be ≥ 0");
-
 export const loginSchema = z.object({
   email,
   password: nonempty("Password is required"),
 });
+
+const companyEmail = z
+  .string()
+  .trim()
+  .email("Valid company email required (Contact Details step)")
+  .transform((e) => e.toLowerCase());
+
+const adminEmailField = z
+  .string()
+  .trim()
+  .email("Valid admin email required")
+  .transform((e) => e.toLowerCase());
 
 export const registerSchema = z.object({
   companyName: z.string().trim().min(2, "Company name required"),
@@ -32,22 +48,13 @@ export const registerSchema = z.object({
   country: z.string().optional(),
   city: z.string().optional(),
   phone: z.string().optional(),
-  email,
+  email: companyEmail,
   website: z.string().optional(),
   adminName: z.string().trim().min(2, "Admin name required"),
-  adminEmail: email,
+  adminEmail: adminEmailField,
   adminPassword: z
     .string()
     .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Za-z]/, "Password must include a letter")
-    .regex(/[0-9]/, "Password must include a number"),
-});
-
-export const changePasswordSchema = z.object({
-  currentPassword: nonempty("Current password required"),
-  newPassword: z
-    .string()
-    .min(8, "New password must be at least 8 characters")
     .regex(/[A-Za-z]/, "Password must include a letter")
     .regex(/[0-9]/, "Password must include a number"),
 });
@@ -62,6 +69,7 @@ export const employeeCreateSchema = z.object({
   joiningDate: dateLike,
   employmentType: z.string().optional(),
   workLocation: optionalString,
+  biometricPin: optionalString,
   basicSalary: z.coerce.number().nonnegative().optional(),
   managerId: optionalString,
   dateOfBirth: optionalString,
@@ -91,30 +99,6 @@ export const employeeUpdateSchema = employeeCreateSchema.partial().extend({
   status: z.string().optional(),
   basicSalary: z.coerce.number().nonnegative().optional(),
 });
-
-export const leaveCreateSchema = z
-  .object({
-    employeeId: idString,
-    leaveTypeId: idString,
-    fromDate: dateLike,
-    toDate: dateLike,
-    reason: nonempty("Reason is required"),
-  })
-  .superRefine((val, ctx) => {
-    const from = new Date(val.fromDate as string | Date);
-    const to = new Date(val.toDate as string | Date);
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-      ctx.addIssue({ code: "custom", message: "Invalid dates", path: ["fromDate"] });
-      return;
-    }
-    if (to < from) {
-      ctx.addIssue({
-        code: "custom",
-        message: "End date must be on or after start date",
-        path: ["toDate"],
-      });
-    }
-  });
 
 export const leaveStatusSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "CANCELLED", "PENDING"]),
@@ -160,29 +144,23 @@ export const payrollMonthQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
 });
 
-export const expenseCreateSchema = z.object({
-  employeeId: idString,
-  title: nonempty("Title required"),
-  amount: positiveMoney.refine((n) => n > 0, "Amount must be greater than 0"),
-  category: z.string().optional(),
-  currency: z.string().optional(),
-  expenseDate: optionalString,
-  description: optionalString,
-  receipt: optionalString,
-});
-
 export const expenseStatusSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "PAID", "PENDING"]),
 });
 
 export const travelCreateSchema = z.object({
-  employeeId: idString,
+  employeeId: z.string().trim().optional().nullable(),
   destination: nonempty("Destination required"),
   purpose: optionalString,
   departureDate: optionalString,
   departDate: optionalString,
   returnDate: optionalString,
-  estimatedCost: z.coerce.number().nonnegative().optional().nullable(),
+  transport: optionalString,
+  accommodation: optionalString,
+  estimatedCost: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : v),
+    z.coerce.number().nonnegative().nullable().optional()
+  ),
   notes: optionalString,
 }).superRefine((val, ctx) => {
   if (!val.departureDate && !val.departDate) {
@@ -199,10 +177,13 @@ export const travelStatusSchema = z.object({
 });
 
 export const ticketCreateSchema = z.object({
-  employeeId: idString,
+  employeeId: z.string().trim().optional().nullable(),
   category: nonempty("Category required"),
   title: nonempty("Title required"),
-  description: nonempty("Description required"),
+  description: nonempty("Description required").max(
+    5000,
+    "Description must be at most 5000 characters"
+  ),
   priority: z.string().optional(),
 });
 
@@ -214,6 +195,10 @@ export const ticketPatchSchema = z.object({
 
 export const ticketCommentSchema = z.object({
   content: nonempty("Comment required"),
+});
+
+export const communityMessageSchema = z.object({
+  body: nonempty("Message required").max(2000, "Message too long (max 2000 chars)"),
 });
 
 export const taskCreateSchema = z.object({
@@ -239,6 +224,26 @@ export const taskPatchSchema = z.object({
 
 export const taskCommentSchema = z.object({
   content: nonempty("Comment required"),
+});
+
+export const taskSubmitSchema = z.object({
+  notes: nonempty("Please describe what you completed").min(
+    10,
+    "Notes must be at least 10 characters"
+  ),
+  linkUrl: z
+    .union([
+      z.string().trim().url("Enter a valid URL (e.g. Google Drive link)"),
+      z.literal(""),
+      z.null(),
+    ])
+    .optional()
+    .transform((v) => (v ? v : null)),
+});
+
+export const taskSubmissionReviewSchema = z.object({
+  action: z.enum(["ACCEPT", "CHANGES"]),
+  reviewNote: z.string().trim().max(500).optional().nullable(),
 });
 
 export const trainingCourseSchema = z.object({
@@ -348,7 +353,12 @@ export const interviewPatchSchema = z.object({
 export const careersApplySchema = applicationCreateSchema;
 
 export const careersJobsQuerySchema = z.object({
-  company: nonempty("company query parameter is required (company slug)"),
+  /** Defaults to demo company slug when omitted. */
+  company: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : "worknest-demo")),
 });
 
 export const manpowerCreateSchema = z.object({
@@ -425,11 +435,21 @@ export const hrTemplateCreateSchema = z.object({
   variables: optionalString,
 });
 
+export const hrTemplateUpdateSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  content: z.string().trim().min(1).optional(),
+  type: z.string().optional(),
+  subject: optionalString,
+  variables: optionalString,
+});
+
 export const alertCreateSchema = z.object({
   type: nonempty("Type required"),
   title: nonempty("Title required"),
   message: nonempty("Message required"),
   targetRole: z.string().optional(),
+  targetDepartmentId: z.string().min(1).optional().nullable(),
+  venue: z.string().trim().max(120).optional().nullable(),
   scheduledAt: dateLike,
 });
 
@@ -442,6 +462,10 @@ export const notificationPrefsSchema = z.object({
   payroll: z.boolean().optional(),
 });
 
+const hexColor = z
+  .string()
+  .regex(/^#([0-9A-Fa-f]{6})$/, "Use a hex color like #2563EB");
+
 export const settingsCompanySchema = z.object({
   companyId: idString,
   name: z.string().optional(),
@@ -452,6 +476,11 @@ export const settingsCompanySchema = z.object({
   industry: z.string().optional(),
   city: z.string().optional(),
   logo: optionalString,
+  primaryColor: hexColor.optional(),
+  secondaryColor: hexColor.optional(),
+  letterheadHeaderUrl: optionalString,
+  letterheadFooterUrl: optionalString,
+  useCustomLetterhead: z.boolean().optional(),
 });
 
 export const departmentCreateSchema = z.object({
@@ -495,11 +524,9 @@ export const uploadTypeSchema = z.enum([
   "document",
   "resume",
   "receipts",
+  "letterhead",
+  "letterheads",
 ]);
-
-export function zodErrorMessage(err: z.ZodError): string {
-  return err.issues[0]?.message ?? "Validation failed";
-}
 
 export function zodFieldErrors(err: z.ZodError): Record<string, string> {
   const fields: Record<string, string> = {};

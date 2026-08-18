@@ -9,6 +9,7 @@ import { ApplicationStatusSelect } from "@/components/recruitment/ApplicationSta
 import { JobStatusSelect } from "@/components/recruitment/JobStatusSelect";
 import { InterviewPanel } from "@/components/recruitment/InterviewPanel";
 import { requirePageTenant } from "@/lib/tenant";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 export default async function JobPostingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -92,7 +93,7 @@ export default async function JobPostingPage({ params }: { params: Promise<{ id:
       </div>
 
       {/* Pipeline stats */}
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {Object.entries(statusCounts).map(([status, count]) => (
           <div key={status} className="bg-white border border-slate-200 rounded-xl p-3 text-center">
             <p className="text-xl font-bold text-slate-800">{count}</p>
@@ -106,58 +107,60 @@ export default async function JobPostingPage({ params }: { params: Promise<{ id:
 
       {/* Applications */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+        <div className="px-5 py-4 border-b border-slate-100 flex flex-col gap-1 sm:flex-row sm:justify-between sm:items-center">
           <h2 className="font-semibold text-slate-800">Applications ({job.applications.length})</h2>
           <p className="text-xs text-slate-500">Click status to change pipeline stage</p>
         </div>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>
-              {["Candidate", "Email / Phone", "Applied", "Pipeline Stage", "Notes"].map(h => (
-                <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">{h}</th>
+        <ResponsiveTable className="border-0 rounded-none">
+          <table className="w-full text-sm min-w-[720px]">
+            <thead className="bg-slate-50 border-b border-slate-100">
+              <tr>
+                {["Candidate", "Email / Phone", "Applied", "Pipeline Stage", "Notes"].map(h => (
+                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {job.applications.map(app => (
+                <Fragment key={app.id}>
+                  <tr className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium text-slate-800">{app.candidateName}</td>
+                    <td className="px-4 py-3">
+                      <p className="text-slate-700">{app.candidateEmail}</p>
+                      <p className="text-xs text-slate-500">{app.phone || "—"}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 text-xs">{formatDate(app.appliedAt)}</td>
+                    <td className="px-4 py-3">
+                      <ApplicationStatusSelect appId={app.id} status={app.status} />
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 text-xs max-w-48 truncate">{app.notes || app.coverLetter || "—"}</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="px-4 pb-3">
+                      <InterviewPanel
+                        applicationId={app.id}
+                        candidateName={app.candidateName}
+                        initialInterviews={app.interviews.map((iv) => ({
+                          id: iv.id,
+                          applicationId: iv.applicationId,
+                          type: iv.type,
+                          scheduledAt: iv.scheduledAt.toISOString(),
+                          duration: iv.duration,
+                          location: iv.location,
+                          result: iv.result,
+                          feedback: iv.feedback,
+                        }))}
+                      />
+                    </td>
+                  </tr>
+                </Fragment>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {job.applications.map(app => (
-              <Fragment key={app.id}>
-                <tr className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-medium text-slate-800">{app.candidateName}</td>
-                  <td className="px-4 py-3">
-                    <p className="text-slate-700">{app.candidateEmail}</p>
-                    <p className="text-xs text-slate-500">{app.phone || "—"}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">{formatDate(app.appliedAt)}</td>
-                  <td className="px-4 py-3">
-                    <ApplicationStatusSelect appId={app.id} status={app.status} />
-                  </td>
-                  <td className="px-4 py-3 text-slate-500 text-xs max-w-48 truncate">{app.notes || app.coverLetter || "—"}</td>
-                </tr>
-                <tr>
-                  <td colSpan={5} className="px-4 pb-3">
-                    <InterviewPanel
-                      applicationId={app.id}
-                      candidateName={app.candidateName}
-                      initialInterviews={app.interviews.map((iv) => ({
-                        id: iv.id,
-                        applicationId: iv.applicationId,
-                        type: iv.type,
-                        scheduledAt: iv.scheduledAt.toISOString(),
-                        duration: iv.duration,
-                        location: iv.location,
-                        result: iv.result,
-                        feedback: iv.feedback,
-                      }))}
-                    />
-                  </td>
-                </tr>
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-        {job.applications.length === 0 && (
-          <p className="text-center py-12 text-slate-500 text-sm">No applications yet for this position</p>
-        )}
+            </tbody>
+          </table>
+          {job.applications.length === 0 && (
+            <p className="text-center py-12 text-slate-500 text-sm">No applications yet for this position</p>
+          )}
+        </ResponsiveTable>
       </div>
     </div>
   );

@@ -87,6 +87,7 @@ export async function POST(req: Request) {
         db.attendance.createMany({
           data: markIds.map((employeeId) => ({
             employeeId,
+            companyId: tenant.companyId,
             date: day,
             checkIn: checkInDate,
             checkOut: checkOutDate,

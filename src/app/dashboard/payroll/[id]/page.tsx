@@ -51,13 +51,13 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         <PayslipDownloadButton
           title={`Payslip-${emp.empCode}-${MONTHS[record.month - 1]}-${record.year}`}
         />
-        <PrintButton />
+        <PrintButton title={`Payslip - ${emp.firstName} ${emp.lastName} - ${MONTHS[record.month - 1]} ${record.year}`} />
       </div>
 
       {/* Payslip Document */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden print:border-0 print:rounded-none">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 to-blue-900 text-white px-8 py-6">
+      <div className="print-document bg-white border border-slate-200 rounded-2xl overflow-hidden print:border-0 print:rounded-none">
+        {/* Header — solid blue on print so color survives Save as PDF */}
+        <div className="print-letterhead bg-gradient-to-r from-slate-900 to-blue-900 text-white px-8 py-6 print:py-3">
           <div className="flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2 mb-1">

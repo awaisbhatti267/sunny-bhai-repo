@@ -1,0 +1,943 @@
+{
+  "generatedAt": "2026-08-13T10:53:04.918Z",
+  "base": "http://localhost:3000",
+  "results": [
+    {
+      "id": "P4-CONN-001",
+      "name": "Server health reachable",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 ok:true",
+      "actual": "HTTP 200 {\"ok\":true,\"service\":\"worknest-hcm\",\"db\":\"up\",\"email\":\"mocked\",\"latencyMs\":4959,\"ts\":\"2026-08-13T10:34:43.744Z\"} (10869ms)",
+      "steps": [
+        "GET http://localhost:3000/api/health"
+      ]
+    },
+    {
+      "id": "P4-AUTH-EMP",
+      "name": "Employee login for UI suite",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "session cookie",
+      "actual": "ok",
+      "steps": [
+        "Login ahmed@hcm.com / Emp@123456"
+      ]
+    },
+    {
+      "id": "P4-AUTH-HR",
+      "name": "HR login for UI suite",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "session cookie",
+      "actual": "ok",
+      "steps": [
+        "Login hr@hcm.com / Hr@123456"
+      ]
+    },
+    {
+      "id": "P4-SEED-EMP",
+      "name": "Demo employee + leave type present",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "seeded ahmed + leaveType",
+      "actual": "cmsik56dz00102pscdg0yz2bj / cmsik5c8t001g2pscwh3rlbgg",
+      "steps": [
+        "Ensure npm run db:seed"
+      ]
+    },
+    {
+      "id": "UI-LOGIN-LOAD",
+      "name": "Public page loads: /login",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "200 + markers + no crash UI",
+      "actual": "status=200 ms=13375 viewport=true markers=true crash=false",
+      "steps": [
+        "GET /login"
+      ]
+    },
+    {
+      "id": "UI-LOGIN-VIEWPORT",
+      "name": "Viewport meta present: /login",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "meta name=viewport",
+      "actual": "present",
+      "steps": [
+        "Inspect HTML head of /login"
+      ],
+      "recommendedFix": "Add responsive viewport meta in root layout"
+    },
+    {
+      "id": "UI-REGISTER-LOAD",
+      "name": "Public page loads: /register",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "200 + markers + no crash UI",
+      "actual": "status=200 ms=5953 viewport=true markers=true crash=false",
+      "steps": [
+        "GET /register"
+      ]
+    },
+    {
+      "id": "UI-REGISTER-VIEWPORT",
+      "name": "Viewport meta present: /register",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "meta name=viewport",
+      "actual": "present",
+      "steps": [
+        "Inspect HTML head of /register"
+      ],
+      "recommendedFix": "Add responsive viewport meta in root layout"
+    },
+    {
+      "id": "UI-DASH",
+      "name": "Employee page OK: /dashboard",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=6055 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard"
+      ]
+    },
+    {
+      "id": "UI-LEAVE",
+      "name": "Employee page OK: /dashboard/leave",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=15334 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/leave"
+      ]
+    },
+    {
+      "id": "UI-LEAVE-NEW",
+      "name": "Employee page OK: /dashboard/leave/new",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=11022 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/leave/new"
+      ]
+    },
+    {
+      "id": "UI-ATT",
+      "name": "Employee page OK: /dashboard/attendance",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=8690 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/attendance"
+      ]
+    },
+    {
+      "id": "UI-ATT-MARK",
+      "name": "Employee denied/redirect: /dashboard/attendance/mark",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "redirect or forbidden (not privileged content)",
+      "actual": "status=307 location=/dashboard",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/attendance/mark"
+      ]
+    },
+    {
+      "id": "UI-EXP",
+      "name": "Employee page OK: /dashboard/expense",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=3449 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/expense"
+      ]
+    },
+    {
+      "id": "UI-EXP-NEW",
+      "name": "Employee page OK: /dashboard/expense/new",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=12677 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/expense/new"
+      ]
+    },
+    {
+      "id": "UI-TRAVEL",
+      "name": "Employee page OK: /dashboard/travel",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=15328 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/travel"
+      ]
+    },
+    {
+      "id": "UI-HELP",
+      "name": "Employee page OK: /dashboard/helpdesk",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=3468 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/helpdesk"
+      ]
+    },
+    {
+      "id": "UI-TASKS",
+      "name": "Employee page OK: /dashboard/tasks",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=11202 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/tasks"
+      ]
+    },
+    {
+      "id": "UI-TRAIN",
+      "name": "Employee page OK: /dashboard/training",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=12670 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/training"
+      ]
+    },
+    {
+      "id": "UI-PERF",
+      "name": "Employee page OK: /dashboard/performance",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=21434 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/performance"
+      ]
+    },
+    {
+      "id": "UI-COMM",
+      "name": "Employee page OK: /dashboard/community",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=11673 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/community"
+      ]
+    },
+    {
+      "id": "UI-SETTINGS",
+      "name": "Employee page OK: /dashboard/settings",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=23122 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/settings"
+      ]
+    },
+    {
+      "id": "UI-PAYSLIPS",
+      "name": "Employee page OK: /dashboard/my-payslips",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=12719 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/my-payslips"
+      ]
+    },
+    {
+      "id": "UI-REG",
+      "name": "Employee page OK: /dashboard/attendance/regularization",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + content markers + no crash",
+      "actual": "status=200 ms=8913 markers=true crash=false",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/attendance/regularization"
+      ]
+    },
+    {
+      "id": "UI-PAYROLL-DENY",
+      "name": "Employee denied/redirect: /dashboard/payroll",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "redirect or forbidden (not privileged content)",
+      "actual": "status=307 location=/dashboard",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/payroll"
+      ]
+    },
+    {
+      "id": "UI-EMPLOYEES-DENY",
+      "name": "Employee denied/redirect: /dashboard/employees",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "redirect or forbidden (not privileged content)",
+      "actual": "status=307 location=/dashboard",
+      "steps": [
+        "Login as employee",
+        "GET /dashboard/employees"
+      ]
+    },
+    {
+      "id": "UI-HR-EMPLOYEES",
+      "name": "HR page OK: /dashboard/employees",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=10901 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/employees"
+      ]
+    },
+    {
+      "id": "UI-HR-PAYROLL",
+      "name": "HR page OK: /dashboard/payroll",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=13219 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/payroll"
+      ]
+    },
+    {
+      "id": "UI-HR-ALERTS",
+      "name": "HR page OK: /dashboard/alerts",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=13525 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/alerts"
+      ]
+    },
+    {
+      "id": "UI-HR-SEPARATION",
+      "name": "HR page OK: /dashboard/separation",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=10335 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/separation"
+      ]
+    },
+    {
+      "id": "UI-HR-PROFILE-REQ",
+      "name": "HR page OK: /dashboard/settings/profile-requests",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=3642 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/settings/profile-requests"
+      ]
+    },
+    {
+      "id": "UI-HR-PAYSLIP-REQ",
+      "name": "HR page OK: /dashboard/payroll/payslip-requests",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=15164 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/payroll/payslip-requests"
+      ]
+    },
+    {
+      "id": "UI-HR-RECRUIT",
+      "name": "HR page OK: /dashboard/recruitment",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=3808 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/recruitment"
+      ]
+    },
+    {
+      "id": "UI-HR-ONBOARD",
+      "name": "HR page OK: /dashboard/onboarding",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=14215 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/onboarding"
+      ]
+    },
+    {
+      "id": "UI-HR-REPORTS",
+      "name": "HR page OK: /dashboard/reports",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=20041 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/reports"
+      ]
+    },
+    {
+      "id": "UI-HR-LETTERS",
+      "name": "HR page OK: /dashboard/hr-letters",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=10138 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/hr-letters"
+      ]
+    },
+    {
+      "id": "UI-HR-MANPOWER",
+      "name": "HR page OK: /dashboard/manpower",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "HTTP 200 + markers + no crash",
+      "actual": "status=200 ms=14647 markers=true",
+      "steps": [
+        "Login as HR",
+        "GET /dashboard/manpower"
+      ]
+    },
+    {
+      "id": "UI-LEAVE-NAV",
+      "name": "Leave page exposes request CTA / nav",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "request/balance UI present",
+      "actual": "found",
+      "steps": [
+        "GET /dashboard/leave as employee"
+      ]
+    },
+    {
+      "id": "UI-LEAVE-FORM",
+      "name": "Leave new form has date + reason fields",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "form controls present",
+      "actual": "inspected HTML",
+      "steps": [
+        "GET /dashboard/leave/new"
+      ]
+    },
+    {
+      "id": "UI-SETTINGS-FORM",
+      "name": "Settings/profile form renders editable fields",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "profile fields present",
+      "actual": "ok",
+      "steps": [
+        "GET /dashboard/settings"
+      ]
+    },
+    {
+      "id": "UI-RESPONSIVE-CLASSES",
+      "name": "Dashboard HTML includes responsive utility classes",
+      "area": "UI",
+      "status": "PASS",
+      "expected": "Tailwind responsive classes present",
+      "actual": "present",
+      "steps": [
+        "GET /dashboard and inspect class attributes"
+      ],
+      "recommendedFix": "Ensure layout uses responsive breakpoints"
+    },
+    {
+      "id": "E2E-LEAVE-CREATE",
+      "name": "Employee creates leave → API success",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "HTTP 200 + leave.id",
+      "actual": "HTTP 200 {\"success\":true,\"leave\":{\"id\":\"cmsre2lyo00365iwruqjhn9ch\",\"employeeId\":\"cmsik56dz00102pscdg0yz2bj\",\"leaveTypeId\":\"cmsik5c8t001g2pscwh3rlbgg\",\"fromDate\":\"2026-09-27T00:00:00.000Z\",\"toDate\":\"2026-09-28T",
+      "steps": [
+        "Login employee",
+        "POST /api/leave 2026-09-27..2026-09-28 reason=PHASE4_QA_LEAVE_1786617719947"
+      ]
+    },
+    {
+      "id": "E2E-LEAVE-DB",
+      "name": "Leave row persisted PENDING in DB",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "PENDING leave with matching reason",
+      "actual": "PENDING reason=PHASE4_QA_LEAVE_1786617719947",
+      "steps": [
+        "Query LeaveRequest by id after create"
+      ]
+    },
+    {
+      "id": "E2E-LEAVE-APPROVE",
+      "name": "HR approves leave",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200 {\"success\":true,\"leave\":{\"id\":\"cmsre2lyo00365iwruqjhn9ch\",\"employeeId\":\"cmsik56dz00102pscdg0yz2bj\",\"leaveTypeId\":\"cmsik5c8t001g2pscwh3rlbgg\",\"fromDate\":\"2026-09",
+      "steps": [
+        "PATCH /api/leave/cmsre2lyo00365iwruqjhn9ch status=APPROVED"
+      ]
+    },
+    {
+      "id": "E2E-LEAVE-APPROVE-DB",
+      "name": "Leave status APPROVED in DB",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "steps": [
+        "Re-read LeaveRequest"
+      ]
+    },
+    {
+      "id": "E2E-ATT-MARK",
+      "name": "Employee marks attendance on free date",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "HTTP 200/201",
+      "actual": "HTTP 200 date=2026-08-24 {\"success\":true,\"attendance\":{\"id\":\"cmsrdei3t00295iwr6o03a9fi\",\"employeeId\":\"cmsik56dz00102pscdg0yz2bj\",\"date\":\"2026-08-23T19:00:00.000Z\",\"checkIn\":\"2026-08-24T04:00:00.000Z\",\"chec",
+      "steps": [
+        "Pick leave-free date 2026-08-24",
+        "POST /api/attendance PRESENT 09:00-18:00"
+      ]
+    },
+    {
+      "id": "E2E-ATT-DB",
+      "name": "Attendance persisted in DB",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "Attendance row with checkIn or PRESENT/LATE",
+      "actual": "id=cmsrdei3t00295iwr6o03a9fi status=PRESENT date=2026-08-23T19:00:00.000Z",
+      "steps": [
+        "Query Attendance by API id (or notes tag)"
+      ]
+    },
+    {
+      "id": "E2E-PAYSLIP-REQ",
+      "name": "Employee creates payslip request",
+      "area": "E2E",
+      "status": "FAIL",
+      "severity": "HIGH",
+      "expected": "HTTP 200/201",
+      "actual": "HTTP 409 {\"error\":\"You already have a pending payslip request. Wait for HR review.\",\"code\":\"CONFLICT\"}",
+      "steps": [
+        "POST /api/payslip-requests monthCount=1 reasonType=BANK_LOAN"
+      ]
+    },
+    {
+      "id": "E2E-PROFILE-REQ",
+      "name": "Employee submits profile change request",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "HTTP 200/201 or 409 duplicate pending",
+      "actual": "HTTP 409 {\"error\":\"You already have a pending profile change request. Wait for HR review.\",\"code\":\"CONFLICT\"}",
+      "steps": [
+        "POST /api/profile-change-requests phone=03617781558"
+      ]
+    },
+    {
+      "id": "E2E-NOTIF-PENDING",
+      "name": "HR pending notifications API works",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "HTTP 200 object",
+      "actual": "HTTP 200",
+      "steps": [
+        "GET /api/notifications/pending as HR"
+      ]
+    },
+    {
+      "id": "E2E-LOGOUT",
+      "name": "Sign-out invalidates session for /api/me/profile",
+      "area": "E2E",
+      "status": "PASS",
+      "expected": "401 on me/profile or successful signout",
+      "actual": "signout=302 me=401",
+      "steps": [
+        "POST /api/auth/signout",
+        "GET /api/me/profile"
+      ]
+    },
+    {
+      "id": "PERF-LOGIN-PAGE",
+      "name": "Login page TTFB within budget (dev)",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "< 20000ms @200 (dev + remote DB)",
+      "actual": "16734ms status=200",
+      "steps": [
+        "GET /login"
+      ],
+      "recommendedFix": "Investigate SSR/bundle if consistently slow"
+    },
+    {
+      "id": "PERF-HEALTH-AVG",
+      "name": "GET /api/health avg latency (5 samples)",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "avg < 5000ms",
+      "actual": "avg=2489ms max=8527ms samples=8527,955,971,1008,984",
+      "steps": [
+        "GET /api/health x5"
+      ],
+      "recommendedFix": "Check DB pooler latency / health query cost"
+    },
+    {
+      "id": "PERF-DASH",
+      "name": "Employee dashboard TTFB within budget (dev)",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "< 15000ms @200",
+      "actual": "3394ms status=200",
+      "steps": [
+        "GET /dashboard as employee"
+      ]
+    },
+    {
+      "id": "PERF-LEAVE-PAGE",
+      "name": "Leave page TTFB within budget (dev)",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "< 25000ms @200 (dev + remote DB)",
+      "actual": "17990ms status=200",
+      "steps": [
+        "GET /dashboard/leave"
+      ]
+    },
+    {
+      "id": "PERF-LEAVE-BALANCE-API",
+      "name": "Leave balance API avg latency",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "avg < 15000ms (remote DB budget)",
+      "actual": "avg=8342ms samples=14797,6849,6699,6819,6547",
+      "steps": [
+        "GET /api/leave/balance x5"
+      ],
+      "recommendedFix": "Balance calc appears heavy (multi-query); cache or reduce round-trips"
+    },
+    {
+      "id": "PERF-LEAVE-BALANCE-SLOW",
+      "name": "Leave balance API is slow (>8s avg) under remote DB",
+      "area": "Performance",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "avg < 8000ms preferred",
+      "actual": "avg=8342ms",
+      "steps": [
+        "GET /api/leave/balance x5"
+      ],
+      "recommendedFix": "Optimize getLeaveBalance queries; add indexes; consider caching"
+    },
+    {
+      "id": "PERF-CONCURRENT-HEALTH",
+      "name": "Concurrent 8x /api/health succeed",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "all 200 within 20s",
+      "actual": "ok=true wall=1196ms statuses=200,200,200,200,200,200,200,200",
+      "steps": [
+        "Promise.all 8 GET /api/health"
+      ],
+      "recommendedFix": "Tune DB connection pool if failures under light concurrency"
+    },
+    {
+      "id": "PERF-CONCURRENT-PAGES",
+      "name": "Concurrent key page loads (5) return 200",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "all HTTP 200",
+      "actual": "6535ms/200 | 9363ms/200 | 35804ms/200 | 36664ms/200 | 37958ms/200",
+      "steps": [
+        "Parallel GET dashboard/leave/attendance/employees/payroll"
+      ]
+    },
+    {
+      "id": "PERF-LARGE-PAYLOAD",
+      "name": "Oversized leave reason rejected safely",
+      "area": "Performance",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "400/413/422 (not 500)",
+      "actual": "HTTP 409",
+      "steps": [
+        "POST /api/leave with ~1.5MB reason"
+      ],
+      "recommendedFix": "Enforce max body / string length at Zod + reverse proxy"
+    },
+    {
+      "id": "PERF-LEAVE-PAGE-TAKE",
+      "name": "Leave page query uses take/limit (heuristic)",
+      "area": "Performance",
+      "status": "PASS",
+      "expected": "findMany with take/limit",
+      "actual": "take present or pattern ok",
+      "steps": [
+        "Inspect src/app/dashboard/leave/page.tsx"
+      ],
+      "recommendedFix": "Add take + pagination for large tenants"
+    },
+    {
+      "id": "ERR-404-PAGE",
+      "name": "Unknown dashboard route fails safely (not 500)",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "404 or soft redirect — never 500",
+      "actual": "HTTP 404",
+      "steps": [
+        "GET /dashboard/this-page-does-not-exist-phase4"
+      ],
+      "recommendedFix": "Add not-found.tsx if soft 200 empty is undesired"
+    },
+    {
+      "id": "ERR-MALFORMED-JSON",
+      "name": "Malformed JSON returns 400 (not 500)",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "HTTP 400/415/422",
+      "actual": "HTTP 400 body={\"error\":\"Invalid JSON body\",\"code\":\"VALIDATION\"}",
+      "steps": [
+        "POST /api/leave with invalid JSON"
+      ]
+    },
+    {
+      "id": "ERR-VALIDATION-SHAPE",
+      "name": "Empty leave body returns {error,code} VALIDATION",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "400 + error + code VALIDATION",
+      "actual": "HTTP 400 {\"error\":\"Invalid input\",\"code\":\"VALIDATION\",\"details\":{\"fields\":{\"employeeId\":\"Invalid input\",\"leaveTypeId\":\"Invalid input\",\"fromDate\":\"Invalid input\",\"toDate\":\"Invalid input\",\"reason\":\"Invalid input\"}}}",
+      "steps": [
+        "POST /api/leave {}"
+      ]
+    },
+    {
+      "id": "ERR-NO-STACK-LEAK",
+      "name": "Validation error does not leak stack traces",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "no stack / prisma internals in body",
+      "actual": "clean",
+      "steps": [
+        "Inspect error JSON for stack"
+      ]
+    },
+    {
+      "id": "ERR-NOT-FOUND-API",
+      "name": "PATCH unknown leave id → 404/403 (not 500)",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "404/403/400",
+      "actual": "HTTP 404",
+      "steps": [
+        "PATCH /api/leave/does-not-exist-id"
+      ]
+    },
+    {
+      "id": "ERR-INVALID-DATES",
+      "name": "Invalid leave dates rejected",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "400/422",
+      "actual": "HTTP 400",
+      "steps": [
+        "POST leave with fromDate=not-a-date"
+      ]
+    },
+    {
+      "id": "ERR-DUP-LEAVE",
+      "name": "Duplicate overlapping leave → 409 CONFLICT",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "first 200, second 409",
+      "actual": "first=200 second=409",
+      "steps": [
+        "Create leave",
+        "Create overlapping leave again"
+      ]
+    },
+    {
+      "id": "ERR-HEALTH-CONTRACT",
+      "name": "Health endpoint exposes ok/db fields",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "{ok, db}",
+      "actual": "{\"ok\":true,\"service\":\"worknest-hcm\",\"db\":\"up\",\"email\":\"mocked\",\"latencyMs\":1153,\"ts\":\"2026-08-13T10:47:11.673Z\"}",
+      "steps": [
+        "GET /api/health"
+      ]
+    },
+    {
+      "id": "ERR-CAREERS-QUERY",
+      "name": "Careers jobs without company query fails safely",
+      "area": "Error Handling",
+      "status": "PASS",
+      "expected": "400/422",
+      "actual": "HTTP 400 {\"error\":\"Invalid input\",\"code\":\"VALIDATION\",\"details\":{\"fields\":{\"company\":\"Invalid input\"}}}",
+      "steps": [
+        "GET /api/careers/jobs"
+      ]
+    },
+    {
+      "id": "REG-PHASE5",
+      "name": "npm run verify:phase5",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "exit 0",
+      "actual": "exit=0 tail=s openJobs=1 OK bankExport sampleRows=3 OK dashboardParallel 2455ms ALL PASSED in 35523ms npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. ",
+      "steps": [
+        "npm run verify:phase5"
+      ],
+      "recommendedFix": "Restore previously passing verify suite"
+    },
+    {
+      "id": "REG-PHASE6",
+      "name": "npm run verify:phase6",
+      "area": "Regression",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "exit 0",
+      "actual": "exit=1 tail=ike-flow-HCM\\software complete like FLow HCM\\hcm-platform\\node_modules\\ts-node\\src\\index.ts:1621:12) at Module.load (node:internal/modules/cjs/loader:1481:32) at Module._load (node:internal/modules/cjs/loader:1300:12) at TracingChannel.traceSync (node:diagnostics_channel:328:14) ",
+      "steps": [
+        "npm run verify:phase6"
+      ],
+      "recommendedFix": "Update brittle verify script or product rule; do not weaken production checks blindly"
+    },
+    {
+      "id": "REG-PHASE7",
+      "name": "npm run verify:phase7",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "exit 0",
+      "actual": "exit=0 tail=K login email normalize OK query + upload schemas OK field-level error helpers ALL PASSED npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. ",
+      "steps": [
+        "npm run verify:phase7"
+      ],
+      "recommendedFix": "Restore previously passing verify suite"
+    },
+    {
+      "id": "REG-PHASE8",
+      "name": "npm run verify:phase8",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "exit 0",
+      "actual": "exit=0 tail=es paginate; payroll uses groupBy; bulk /api/attendance/bulk; JWT 10m; React.cache tenant npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. ",
+      "steps": [
+        "npm run verify:phase8"
+      ],
+      "recommendedFix": "Restore previously passing verify suite"
+    },
+    {
+      "id": "REG-PHASE10",
+      "name": "npm run verify:phase10 E2E",
+      "area": "Regression",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "exit 0",
+      "actual": "exit=1 tail=\\software complete like FLow HCM\\hcm-platform\\scripts\\verify-phase10-e2e.ts:43:20) at main (D:\\Software-complete_like-flow-HCM\\software complete like FLow HCM\\hcm-platform\\scripts\\verify-phase10-e2e.ts:353:5) at processTicksAndRejections (node:internal/process/task_queues:103:5) ",
+      "steps": [
+        "npm run verify:phase10"
+      ],
+      "recommendedFix": "Update brittle verify script or product rule; do not weaken production checks blindly"
+    },
+    {
+      "id": "REG-LOGIN-SMOKE",
+      "name": "Regression: employee login still works",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "login ok",
+      "actual": "ok",
+      "steps": [
+        "Login ahmed@hcm.com"
+      ]
+    },
+    {
+      "id": "REG-ME-PROFILE",
+      "name": "Regression: /api/me/profile returns self",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "steps": [
+        "GET /api/me/profile"
+      ]
+    },
+    {
+      "id": "REG-DASH-SMOKE",
+      "name": "Regression: dashboard still loads",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "HTTP 200 no crash",
+      "actual": "HTTP 200",
+      "steps": [
+        "GET /dashboard"
+      ]
+    },
+    {
+      "id": "REG-ADMIN-DASH",
+      "name": "Regression: admin dashboard loads",
+      "area": "Regression",
+      "status": "PASS",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "steps": [
+        "GET /dashboard as admin"
+      ]
+    },
+    {
+      "id": "REG-EXPENSE-EMPID",
+      "name": "Regression probe: expense create without employeeId",
+      "area": "Regression",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "accepts self-scoped create OR clear validation",
+      "actual": "HTTP 400 {\"error\":\"Invalid input\",\"code\":\"VALIDATION\",\"details\":{\"fields\":{\"employeeId\":\"Invalid input\"}}}",
+      "steps": [
+        "POST /api/expense without employeeId as employee"
+      ],
+      "recommendedFix": "Default employeeId from session for ESS creates (or document required field in UI)",
+      "evidence": "Known Phase 2 FAIL theme if still 400"
+    }
+  ]
+}

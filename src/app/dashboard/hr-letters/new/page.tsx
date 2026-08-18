@@ -30,7 +30,18 @@ export default async function NewHRLetterPage() {
     }),
     db.company.findUnique({
       where: { id: tenant.companyId },
-      select: { name: true, logo: true, email: true, phone: true, address: true, city: true, website: true },
+      select: {
+        name: true,
+        logo: true,
+        email: true,
+        phone: true,
+        address: true,
+        city: true,
+        website: true,
+        letterheadHeaderUrl: true,
+        letterheadFooterUrl: true,
+        useCustomLetterhead: true,
+      },
     }),
   ]);
 
@@ -39,7 +50,7 @@ export default async function NewHRLetterPage() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-slate-800">Create HR Letter / Certificate</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          {LETTER_TYPES.length} built-in templates — salary certificates, achievements, experience, NOC, and more
+          {LETTER_TYPES.length} built-in templates — company letterhead/templates override when configured in Settings
         </p>
       </div>
       <HRLetterForm

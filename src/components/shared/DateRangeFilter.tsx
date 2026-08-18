@@ -42,15 +42,15 @@ export function DateRangeFilter({ from, to, extraParams = {} }: Props) {
   const hasFilter = !!(from || to);
 
   return (
-    <form onSubmit={apply} className="flex items-center gap-2 flex-wrap">
-      <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2">
+    <form onSubmit={apply} className="flex items-center gap-2 flex-wrap max-w-full">
+      <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 flex-wrap max-w-full min-w-0">
         <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
         <input
           type="date"
           name="from"
           defaultValue={from ?? ""}
           placeholder="From"
-          className="text-sm text-slate-700 outline-none w-32 bg-transparent"
+          className="text-sm text-slate-700 outline-none w-28 sm:w-32 min-w-0 max-w-full bg-transparent"
         />
         <span className="text-slate-300 text-xs">—</span>
         <input
@@ -58,7 +58,7 @@ export function DateRangeFilter({ from, to, extraParams = {} }: Props) {
           name="to"
           defaultValue={to ?? ""}
           placeholder="To"
-          className="text-sm text-slate-700 outline-none w-32 bg-transparent"
+          className="text-sm text-slate-700 outline-none w-28 sm:w-32 min-w-0 max-w-full bg-transparent"
         />
       </div>
       <button

@@ -1,24 +1,29 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateLeaveStatusAction } from "@/app/actions/leave";
+import {
+  deleteLeaveAction,
+  updateLeaveStatusAction,
+} from "@/app/actions/leave";
 
 export function LeaveApprovalButton({
   leaveId,
   status,
   canCancel = false,
   canApprove = true,
+  canDelete = false,
 }: {
   leaveId: string;
   status: string;
   canCancel?: boolean;
   canApprove?: boolean;
+  canDelete?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
 
-  if (status !== "PENDING") return null;
-  if (!canApprove && !canCancel) return null;
+  const showStatusActions = status === "PENDING" && (canApprove || canCancel);
+  if (!showStatusActions && !canDelete) return null;
 
   const update = (newStatus: "APPROVED" | "REJECTED" | "CANCELLED") => {
     setError("");
@@ -28,10 +33,19 @@ export function LeaveApprovalButton({
     });
   };
 
+  const remove = () => {
+    if (!confirm("Delete this leave request permanently?")) return;
+    setError("");
+    startTransition(async () => {
+      const res = await deleteLeaveAction(leaveId);
+      if (!res.ok) setError(res.error);
+    });
+  };
+
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-1">
-        {canApprove && (
+      <div className="flex flex-wrap gap-1 justify-end">
+        {showStatusActions && canApprove && (
           <>
             <button
               onClick={() => update("APPROVED")}
@@ -49,7 +63,7 @@ export function LeaveApprovalButton({
             </button>
           </>
         )}
-        {canCancel && (
+        {showStatusActions && canCancel && (
           <button
             onClick={() => update("CANCELLED")}
             disabled={pending}
@@ -58,8 +72,21 @@ export function LeaveApprovalButton({
             Cancel
           </button>
         )}
+        {canDelete && (
+          <button
+            onClick={remove}
+            disabled={pending}
+            className="text-xs bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-100 font-medium disabled:opacity-50 transition-colors"
+          >
+            Delete
+          </button>
+        )}
       </div>
-      {error && <p className="text-[11px] text-red-600 max-w-[180px] text-right">{error}</p>}
+      {error && (
+        <p className="text-[11px] text-red-600 max-w-[180px] text-right">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   apiError,
   requireSelfOrRoles,
   requireTenant,
+  resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import {
   assertEmployeeInTenant,
@@ -24,7 +25,17 @@ export async function POST(req: Request) {
   try {
     const parsed = await parseBody(req, leaveCreateSchema);
     if (!parsed.ok) return parsed.error;
-    const { employeeId, leaveTypeId, fromDate, toDate, reason } = parsed.data;
+    const {
+      employeeId: bodyEmployeeId,
+      leaveTypeId,
+      fromDate,
+      toDate,
+      reason,
+    } = parsed.data;
+
+    const resolved = await resolveEssEmployeeId(tenant, bodyEmployeeId);
+    if (resolved.error) return resolved.error;
+    const employeeId = resolved.employeeId;
 
     if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
       return apiError("Employee not found in your company", 403, "FORBIDDEN");
@@ -65,7 +76,10 @@ export async function POST(req: Request) {
 
     if (balance.isPaid && totalDays > balance.remaining) {
       return apiError(
-        `Insufficient leave balance. Remaining: ${balance.remaining} day(s)`,
+        `Insufficient leave balance. Remaining: ${balance.remaining} day(s)` +
+          (balance.usedPending > 0
+            ? ` (${balance.usedPending} pending reserved)`
+            : ""),
         422,
         "VALIDATION"
       );
@@ -74,6 +88,7 @@ export async function POST(req: Request) {
     const leave = await db.leaveRequest.create({
       data: {
         employeeId,
+        companyId: tenant.companyId,
         leaveTypeId,
         fromDate: from,
         toDate: to,
@@ -82,6 +97,9 @@ export async function POST(req: Request) {
         status: "PENDING",
       },
     });
+
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("leave", ["/dashboard"]);
 
     return Response.json({ success: true, leave, balance });
   } catch (err) {

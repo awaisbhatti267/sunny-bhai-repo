@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { changePasswordSchema, zodErrorMessage } from "@/lib/validators";
+import { changePasswordSchema, zodErrorMessage } from "@/lib/schemas/client-forms";
 
 export function ChangePasswordForm() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -37,10 +37,20 @@ export function ChangePasswordForm() {
         setMessage({ type: "error", text: data.error || "Failed to update password" });
         return;
       }
-      setMessage({ type: "success", text: "Password updated successfully" });
+      setMessage({
+        type: "success",
+        text: data.reloginRequired
+          ? "Password updated. Please sign in again with your new password."
+          : "Password updated successfully",
+      });
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      if (data.reloginRequired) {
+        window.setTimeout(() => {
+          window.location.href = "/login?passwordUpdated=1";
+        }, 1200);
+      }
     } catch {
       setMessage({ type: "error", text: "Network error. Please try again." });
     } finally {

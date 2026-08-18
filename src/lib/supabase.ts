@@ -32,6 +32,9 @@ export const STORAGE_BUCKETS = {
   document: "documents",
   resume: "documents",
   receipts: "documents",
+  /** Letterhead images reuse documents bucket (no extra Supabase bucket). */
+  letterhead: "documents",
+  letterheads: "documents",
 } as const;
 
 export type UploadType = keyof typeof STORAGE_BUCKETS;

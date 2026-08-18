@@ -1,4 +1,9 @@
-import { apiError, requireTenant } from "@/lib/api-auth";
+import {
+  APPROVER_ROLES,
+  apiError,
+  requireSelfOrRoles,
+  requireTenant,
+} from "@/lib/api-auth";
 import { assertEmployeeInTenant, assertLeaveTypeInTenant } from "@/lib/tenant";
 import { getLeaveBalance } from "@/lib/hr-rules";
 import { parseQuery, serverError } from "@/lib/validate";
@@ -15,6 +20,11 @@ export async function GET(req: Request) {
   if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
     return apiError("Employee not found in your company", 403, "FORBIDDEN");
   }
+
+  const selfErr = await requireSelfOrRoles(tenant, employeeId, [
+    ...APPROVER_ROLES,
+  ]);
+  if (selfErr) return selfErr;
 
   if (!(await assertLeaveTypeInTenant(leaveTypeId, tenant.companyId))) {
     return apiError("Leave type not found in your company", 403, "FORBIDDEN");

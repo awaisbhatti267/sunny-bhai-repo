@@ -1,10 +1,15 @@
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Star } from "lucide-react";
 import { PerformanceCompleteForm } from "@/components/performance/PerformanceCompleteForm";
-import { requirePageTenant, viaEmployee } from "@/lib/tenant";
+import {
+  getMyEmployeeId,
+  isEmployeeRole,
+  requirePageTenant,
+  viaEmployee,
+} from "@/lib/tenant";
 
 export default async function PerformanceReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,6 +19,14 @@ export default async function PerformanceReviewPage({ params }: { params: Promis
     include: { employee: { include: { department: true, position: true } } },
   });
   if (!review) notFound();
+
+  const employeeView = isEmployeeRole(tenant.role);
+  if (employeeView) {
+    const myId = await getMyEmployeeId();
+    if (!myId || review.employeeId !== myId) {
+      redirect("/dashboard/performance");
+    }
+  }
 
   const ratingColors: Record<string, string> = {
     OUTSTANDING: "bg-green-100 text-green-800",
@@ -54,7 +67,7 @@ export default async function PerformanceReviewPage({ params }: { params: Promis
       </div>
 
       {/* Scores */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
           { label: "KPI Score", value: review.kpiScore, color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
           { label: "Behavior Score", value: review.behaviorScore, color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
@@ -109,7 +122,7 @@ export default async function PerformanceReviewPage({ params }: { params: Promis
         )}
       </div>
 
-      {review.status !== "COMPLETED" && (
+      {!employeeView && review.status !== "COMPLETED" && (
         <PerformanceCompleteForm
           review={{
             id: review.id,

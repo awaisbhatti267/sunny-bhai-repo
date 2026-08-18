@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
-import { assertEmployeeInTenant } from "@/lib/tenant";
+import { assertEmployeeInTenant, viaEmployee } from "@/lib/tenant";
 import {
   DEFAULT_CLEARANCE_ITEMS,
   getLeaveBalance,
@@ -8,6 +8,35 @@ import {
 } from "@/lib/hr-rules";
 import { parseBody, serverError } from "@/lib/validate";
 import { separationCreateSchema } from "@/lib/validators";
+
+export async function GET() {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+  const roleErr = await requireRoles(tenant, [...HR_ROLES]);
+  if (roleErr) return roleErr;
+
+  try {
+    const records = await db.exitRecord.findMany({
+      where: viaEmployee(tenant.companyId),
+      include: {
+        employee: {
+          select: {
+            id: true,
+            empCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    });
+    return Response.json({ success: true, records });
+  } catch (err) {
+    return serverError("separation/GET", err, "Failed to list separations");
+  }
+}
 
 export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();
@@ -61,7 +90,7 @@ export async function POST(req: Request) {
           employeeId,
           leaveTypeId: lt.id,
         });
-        unusedPaidLeaveDays += bal.remaining;
+        unusedPaidLeaveDays += Math.max(0, bal.allowed - bal.usedApproved);
       }
       amount = suggestSettlement({
         basicSalary: employee?.basicSalary ?? 0,

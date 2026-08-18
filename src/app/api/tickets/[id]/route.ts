@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
+import { hasAnyRole } from "@/lib/rbac";
 import { viaEmployee } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { ticketCommentSchema, ticketPatchSchema } from "@/lib/validators";
@@ -11,9 +12,6 @@ export async function PATCH(
   const { tenant, error } = await requireTenant();
   if (error) return error;
 
-  const roleErr = await requireRoles(tenant, [...HR_ROLES]);
-  if (roleErr) return roleErr;
-
   const { id } = await params;
   try {
     const parsed = await parseBody(req, ticketPatchSchema);
@@ -22,8 +20,35 @@ export async function PATCH(
 
     const existing = await db.ticket.findFirst({
       where: { id, ...viaEmployee(tenant.companyId) },
+      include: { employee: { select: { userId: true } } },
     });
     if (!existing) return apiError("Ticket not found", 404, "NOT_FOUND");
+
+    const isHr = hasAnyRole(tenant.role, HR_ROLES);
+    const isOwner = existing.employee.userId === tenant.userId;
+
+    if (!isHr) {
+      if (!isOwner || status !== "CLOSED") {
+        return apiError(
+          "Forbidden — you can only close your own tickets",
+          403,
+          "FORBIDDEN"
+        );
+      }
+      if (existing.status === "CLOSED") {
+        return apiError("Ticket is already closed", 400, "VALIDATION");
+      }
+      const ticket = await db.ticket.update({
+        where: { id },
+        data: { status: "CLOSED" },
+      });
+      const { revalidateModule } = await import("@/lib/revalidate");
+      revalidateModule("tickets", [`/dashboard/helpdesk/${id}`]);
+      return Response.json({ success: true, ticket });
+    }
+
+    const roleErr = await requireRoles(tenant, [...HR_ROLES]);
+    if (roleErr) return roleErr;
 
     const ticket = await db.ticket.update({
       where: { id },

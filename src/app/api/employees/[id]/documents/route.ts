@@ -1,16 +1,21 @@
 import { db } from "@/lib/db";
-import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
+import {
+  APPROVER_ROLES,
+  HR_ROLES,
+  apiError,
+  requireRoles,
+  requireSelfOrRoles,
+  requireTenant,
+} from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import {
+  DOCUMENTS_ALLOWED_MIMES,
+  DOCUMENTS_UPLOAD_HINT,
+  isAllowedDocumentFile,
+} from "@/lib/upload-allowed";
 
-const ALLOWED = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/jpg",
-  "application/pdf",
-];
-const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_SIZE = 10 * 1024 * 1024;
 
 export async function GET(
   _req: Request,
@@ -23,6 +28,13 @@ export async function GET(
   if (!(await assertEmployeeInTenant(id, tenant.companyId))) {
     return apiError("Employee not found", 404, "NOT_FOUND");
   }
+
+  const selfErr = await requireSelfOrRoles(tenant, id, [
+    ...HR_ROLES,
+    ...APPROVER_ROLES,
+    "FINANCE",
+  ]);
+  if (selfErr) return selfErr;
 
   const documents = await db.employeeDocument.findMany({
     where: { employeeId: id },
@@ -55,20 +67,40 @@ export async function POST(
 
     if (!file) return apiError("No file", 400, "VALIDATION");
     if (file.size > MAX_SIZE) {
-      return apiError("File too large (max 5MB)", 400, "VALIDATION");
+      return apiError("File too large (max 10MB)", 400, "VALIDATION");
     }
-    if (!ALLOWED.includes(file.type)) {
-      return apiError("Only JPG/PNG/WEBP/PDF allowed", 400, "VALIDATION");
+    if (!isAllowedDocumentFile(file)) {
+      return apiError(
+        `Only ${DOCUMENTS_UPLOAD_HINT} allowed`,
+        400,
+        "VALIDATION"
+      );
     }
 
     const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
     const path = `${tenant.companyId}/${id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const bytes = Buffer.from(await file.arrayBuffer());
     const supabase = getSupabaseAdmin();
+    const contentType =
+      file.type ||
+      (ext === "pdf"
+        ? "application/pdf"
+        : ext === "docx"
+          ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          : ext === "doc"
+            ? "application/msword"
+            : "application/octet-stream");
+
+    // Ensure documents bucket accepts PDF/Word (fixes older image-only bucket config)
+    await supabase.storage.updateBucket("documents", {
+      public: true,
+      fileSizeLimit: MAX_SIZE,
+      allowedMimeTypes: [...DOCUMENTS_ALLOWED_MIMES],
+    });
 
     const { error: uploadError } = await supabase.storage
       .from("documents")
-      .upload(path, bytes, { contentType: file.type, upsert: false });
+      .upload(path, bytes, { contentType, upsert: false });
 
     if (uploadError) {
       return apiError(uploadError.message || "Upload failed", 500);

@@ -11,11 +11,45 @@ import {
   assertDeptInTenant,
   assertEmployeeInTenant,
   assertPositionInTenant,
+  employeeTenantWhere,
 } from "@/lib/tenant";
 import { nextEmpCode } from "@/lib/hr-rules";
 import { DEFAULT_ONBOARDING_STEPS } from "@/lib/onboarding";
+import { generateTempPassword } from "@/lib/temp-password";
 import { parseBody, serverError } from "@/lib/validate";
 import { employeeCreateSchema } from "@/lib/validators";
+
+/** Authenticated HR list (same tenant scope as dashboard). */
+export async function GET() {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+  const roleErr = await requireRoles(tenant, [...HR_ROLES, "RECRUITER"]);
+  if (roleErr) return roleErr;
+
+  try {
+    const employees = await db.employee.findMany({
+      where: employeeTenantWhere(tenant.companyId),
+      select: {
+        id: true,
+        empCode: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        status: true,
+        departmentId: true,
+        positionId: true,
+        joiningDate: true,
+        department: { select: { name: true } },
+        position: { select: { title: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    });
+    return Response.json({ success: true, employees });
+  } catch (err) {
+    return serverError("employees/GET", err, "Failed to list employees");
+  }
+}
 
 export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();
@@ -40,6 +74,7 @@ export async function POST(req: Request) {
       joiningDate,
       employmentType,
       workLocation,
+      biometricPin,
       basicSalary,
       managerId,
       address,
@@ -83,7 +118,8 @@ export async function POST(req: Request) {
     }
 
     const empCode = await nextEmpCode(tenant.companyId);
-    const tempPassword = await bcrypt.hash("Welcome@123", 12);
+    const plainTemp = generateTempPassword();
+    const tempPassword = await bcrypt.hash(plainTemp, 12);
 
     const user = await db.user.create({
       data: {
@@ -92,6 +128,7 @@ export async function POST(req: Request) {
         password: tempPassword,
         role: "EMPLOYEE",
         isActive: true,
+        mustChangePassword: true,
         companyId: tenant.companyId,
       },
     });
@@ -100,6 +137,7 @@ export async function POST(req: Request) {
       data: {
         empCode,
         userId: user.id,
+        companyId: tenant.companyId,
         departmentId,
         positionId,
         firstName,
@@ -112,6 +150,7 @@ export async function POST(req: Request) {
         joiningDate: new Date(joiningDate),
         employmentType: employmentType || "FULL_TIME",
         workLocation: workLocation || "ON_SITE",
+        biometricPin: biometricPin?.trim() || null,
         status: "ACTIVE",
         basicSalary: basicSalary ?? 0,
         managerId: managerId || null,
@@ -145,7 +184,13 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json({ success: true, employee });
+    return NextResponse.json({
+      success: true,
+      employee,
+      temporaryPassword: plainTemp,
+      loginHint:
+        "Share this one-time temporary password with the employee. They should change it from Settings after login.",
+    });
   } catch (err: unknown) {
     const msg =
       err instanceof Error && err.message.includes("Unique constraint")

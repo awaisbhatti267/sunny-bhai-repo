@@ -53,7 +53,7 @@ export default async function TravelDetailPage({ params }: { params: Promise<{ i
             { icon: Plane,      label: "Transport",      value: req.transport ?? "Not specified" },
             { icon: Calendar,   label: "Departure",      value: formatDate(req.departureDate) },
             { icon: Calendar,   label: "Return",         value: req.returnDate ? formatDate(req.returnDate) : "One-way" },
-            { icon: DollarSign, label: "Estimated Cost", value: req.estimatedCost ? formatCurrency(req.estimatedCost) : "—" },
+            { icon: DollarSign, label: "Estimated Cost", value: req.estimatedCost != null ? formatCurrency(req.estimatedCost) : "—" },
             { icon: Hotel,      label: "Accommodation",  value: req.accommodation ?? "Not required" },
           ].map(i => (
             <div key={i.label} className="flex items-start gap-2.5">

@@ -60,6 +60,7 @@ export function getStatusColor(status: string) {
     PRESENT: "bg-green-100 text-green-800",
     ABSENT: "bg-red-100 text-red-800",
     LATE: "bg-yellow-100 text-yellow-800",
+    INCOMPLETE: "bg-amber-100 text-amber-800",
     HALF_DAY: "bg-orange-100 text-orange-800",
     WORK_FROM_HOME: "bg-blue-100 text-blue-800",
     IN_PROGRESS: "bg-blue-100 text-blue-800",

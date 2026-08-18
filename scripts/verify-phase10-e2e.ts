@@ -333,11 +333,32 @@ async function main() {
       body: JSON.stringify({ status: "CANCELLED" }),
     });
 
-    // --- Attendance mark (HR for Ahmed) ---
-    const attDate = new Date();
-    attDate.setDate(attDate.getDate() - 1);
-    attDate.setHours(0, 0, 0, 0);
-    const attDateStr = `${attDate.getFullYear()}-${String(attDate.getMonth() + 1).padStart(2, "0")}-${String(attDate.getDate()).padStart(2, "0")}`;
+    // --- Attendance mark (HR for Ahmed) on a leave-free weekday ---
+    // Match hasApprovedLeaveOnDate (dayStart..dayEnd) — plain fromDate<=d misses UTC date rows.
+    let attDate: Date | null = null;
+    for (let i = 1; i <= 90; i++) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - i);
+      const dow = d.getDay();
+      if (dow === 0 || dow === 6) continue;
+      const dayEnd = new Date(d);
+      dayEnd.setHours(23, 59, 59, 999);
+      const leaveHit = await db.leaveRequest.findFirst({
+        where: {
+          employeeId: emp!.id,
+          status: "APPROVED",
+          fromDate: { lte: dayEnd },
+          toDate: { gte: d },
+        },
+        select: { id: true },
+      });
+      if (leaveHit) continue;
+      attDate = d;
+      break;
+    }
+    assert(!!attDate, "found leave-free weekday for attendance mark");
+    const attDateStr = `${attDate!.getFullYear()}-${String(attDate!.getMonth() + 1).padStart(2, "0")}-${String(attDate!.getDate()).padStart(2, "0")}`;
 
     const att = await api(hrAuth.jar, "/api/attendance", {
       method: "POST",

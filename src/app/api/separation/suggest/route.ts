@@ -40,7 +40,8 @@ export async function POST(req: Request) {
         employeeId,
         leaveTypeId: lt.id,
       });
-      unusedPaidLeaveDays += bal.remaining;
+      // Encash only days not already APPROVED (pending is not encashable)
+      unusedPaidLeaveDays += Math.max(0, bal.allowed - bal.usedApproved);
     }
 
     const notice =

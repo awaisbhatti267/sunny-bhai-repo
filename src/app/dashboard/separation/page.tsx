@@ -5,6 +5,7 @@ import { Plus, UserMinus } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { ExportCSVButton } from "@/components/shared/ExportCSVButton";
 import { PaginationBar, PAGE_SIZE, parsePageParam, pageSkip } from "@/components/shared/PaginationBar";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 import { requirePageTenant, viaEmployee } from "@/lib/tenant";
 
 export default async function SeparationPage({
@@ -67,7 +68,7 @@ export default async function SeparationPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-800">Separation Management</h1>
           <p className="text-sm text-slate-500 mt-0.5">
@@ -90,7 +91,7 @@ export default async function SeparationPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: "Total Exits", value: total, cls: "bg-slate-50 border-slate-200 text-slate-700" },
           { label: "Initiated", value: initiated, cls: "bg-yellow-50 border-yellow-200 text-yellow-700" },
@@ -105,8 +106,8 @@ export default async function SeparationPage({
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Employee", "Type", "Last Working Day", "Reason", "Clearance", "Settlement", "Status", ""].map(h => (
@@ -156,7 +157,7 @@ export default async function SeparationPage({
             <p className="font-medium">No separation records for this period</p>
           </div>
         )}
-      </div>
+      </ResponsiveTable>
 
       <PaginationBar
         basePath="/dashboard/separation"

@@ -99,8 +99,7 @@ const PRIORITY_CONFIG: Record<string, { cls: string; dot: string }> = {
 
 const NEXT_STATUS: Record<string, string> = {
   TODO: "IN_PROGRESS",
-  IN_PROGRESS: "REVIEW",
-  REVIEW: "DONE",
+  // IN_PROGRESS → open task detail to Submit Work (no one-click REVIEW/DONE)
 };
 
 function formatDue(d: Date | null): {
@@ -216,6 +215,16 @@ const TaskCard = memo(function TaskCard({
               <MessageSquare className="w-3 h-3" />
               {task._count.comments}
             </div>
+          )}
+          {task.status === "IN_PROGRESS" && (
+            <span className="text-[10px] font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1">
+              Open → Submit
+            </span>
+          )}
+          {task.status === "REVIEW" && (
+            <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+              Submitted
+            </span>
           )}
           {nextStatus && (
             <button

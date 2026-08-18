@@ -1,5 +1,12 @@
 import { db } from "@/lib/db";
-import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
+import {
+  APPROVER_ROLES,
+  HR_ROLES,
+  apiError,
+  requireRoles,
+  requireSelfOrRoles,
+  requireTenant,
+} from "@/lib/api-auth";
 import {
   assertDeptInTenant,
   assertEmployeeInTenant,
@@ -9,7 +16,7 @@ import {
 import { parseBody, serverError } from "@/lib/validate";
 import { employeeUpdateSchema } from "@/lib/validators";
 
-/** Lean employee detail for HR letter generation (fetched on select). */
+/** Lean employee detail — self or privileged roles only (blocks coworker PII). */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -18,6 +25,14 @@ export async function GET(
   if (error) return error;
 
   const { id } = await params;
+  const selfErr = await requireSelfOrRoles(tenant, id, [
+    ...HR_ROLES,
+    ...APPROVER_ROLES,
+    "RECRUITER",
+    "FINANCE",
+  ]);
+  if (selfErr) return selfErr;
+
   const employee = await db.employee.findFirst({
     where: { id, ...employeeTenantWhere(tenant.companyId) },
     select: {
@@ -76,6 +91,7 @@ export async function PUT(
       confirmationDate,
       employmentType,
       workLocation,
+      biometricPin,
       status,
       basicSalary,
       managerId,
@@ -121,6 +137,8 @@ export async function PUT(
             : undefined,
         employmentType: employmentType ?? undefined,
         workLocation: workLocation ?? undefined,
+        biometricPin:
+          biometricPin !== undefined ? biometricPin?.trim() || null : undefined,
         status: status ?? undefined,
         basicSalary: basicSalary !== undefined ? basicSalary : undefined,
         managerId: managerId !== undefined ? managerId || null : undefined,

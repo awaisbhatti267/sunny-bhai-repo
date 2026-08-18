@@ -5,6 +5,7 @@ import { Plus, FileText } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { ExportCSVButton } from "@/components/shared/ExportCSVButton";
 import { PaginationBar, PAGE_SIZE, parsePageParam, pageSkip } from "@/components/shared/PaginationBar";
+import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 import { LETTER_TYPES, LETTER_CATEGORIES, getLetterColor, getLetterLabel, type LetterCategory } from "@/lib/hr-letters";
 import { requirePageTenant, viaEmployee } from "@/lib/tenant";
 
@@ -95,7 +96,7 @@ export default async function HRLettersPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-800">HR Letters & Certificates</h1>
           <p className="text-sm text-slate-500 mt-0.5">
@@ -155,7 +156,7 @@ export default async function HRLettersPage({
       </div>
 
       {/* Type cards */}
-      <div className="grid grid-cols-3 md:grid-cols-6 lg:grid-cols-7 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 lg:grid-cols-7 gap-2">
         {displayTypes.map(t => {
           const count = countByType[t.type] ?? 0;
           const isActive = type === t.type;
@@ -179,8 +180,8 @@ export default async function HRLettersPage({
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+      <ResponsiveTable>
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {["Type", "Employee", "Department", "Subject", "Issued Date", "Expiry", "Actions"].map(h => (
@@ -222,7 +223,7 @@ export default async function HRLettersPage({
             </Link>
           </div>
         )}
-      </div>
+      </ResponsiveTable>
 
       <PaginationBar
         basePath="/dashboard/hr-letters"

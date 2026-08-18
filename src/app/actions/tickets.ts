@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { HR_ROLES } from "@/lib/rbac";
+import { HR_ROLES, hasAnyRole } from "@/lib/rbac";
 import {
   requireActionRoles,
   requireActionTenant,
@@ -18,20 +18,40 @@ export async function updateTicketStatusAction(
   const { tenant, error } = await requireActionTenant();
   if (error || !tenant) return { ok: false, error: error || "Unauthorized" };
 
-  const roleErr = requireActionRoles(tenant, HR_ROLES);
-  if (roleErr) return { ok: false, error: roleErr };
-
   try {
     const existing = await db.ticket.findFirst({
       where: { id: ticketId, ...viaEmployee(tenant.companyId) },
+      include: { employee: { select: { userId: true } } },
     });
     if (!existing) return { ok: false, error: "Ticket not found" };
+
+    const isHr = hasAnyRole(tenant.role, HR_ROLES);
+    const isOwner = existing.employee.userId === tenant.userId;
+
+    // Employees may only close their own open/in-progress/resolved tickets
+    if (!isHr) {
+      if (!isOwner) {
+        return { ok: false, error: "Forbidden — you can only close your own tickets" };
+      }
+      if (status !== "CLOSED") {
+        return {
+          ok: false,
+          error: "You can only close your own ticket. Status updates are for HR.",
+        };
+      }
+      if (existing.status === "CLOSED") {
+        return { ok: false, error: "Ticket is already closed" };
+      }
+    } else {
+      const roleErr = requireActionRoles(tenant, HR_ROLES);
+      if (roleErr) return { ok: false, error: roleErr };
+    }
 
     await db.ticket.update({
       where: { id: ticketId },
       data: {
         status: status || undefined,
-        resolution: resolution || undefined,
+        resolution: isHr ? resolution || undefined : undefined,
         resolvedAt: status === "RESOLVED" ? new Date() : undefined,
       },
     });

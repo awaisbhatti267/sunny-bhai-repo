@@ -1,12 +1,10 @@
 import { db } from "@/lib/db";
-import {
-  apiError,
-  requireRoles,
-  requireSelfOrRoles,
-  requireTenant,
-} from "@/lib/api-auth";
-import { TASK_MANAGER_ROLES } from "@/lib/rbac";
+import { apiError, requireTenant } from "@/lib/api-auth";
 import { assertEmployeeInTenant, employeeTenantWhere } from "@/lib/tenant";
+import {
+  canAssignTo,
+  resolveTaskAssignContext,
+} from "@/lib/task-scope";
 import { parseBody, serverError } from "@/lib/validate";
 import { taskCreateSchema } from "@/lib/validators";
 
@@ -14,28 +12,32 @@ export async function GET() {
   const { tenant, error } = await requireTenant();
   if (error) return error;
 
-  const me = await db.employee.findFirst({
-    where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
-    select: { id: true },
-  });
-
-  const isManager = TASK_MANAGER_ROLES.includes(
-    tenant.role as (typeof TASK_MANAGER_ROLES)[number]
-  );
+  const ctx = await resolveTaskAssignContext(tenant);
 
   const tasks = await db.task.findMany({
-    where: isManager
-      ? {
-          OR: [
-            { assignee: employeeTenantWhere(tenant.companyId) },
-            { assigner: employeeTenantWhere(tenant.companyId) },
-          ],
-        }
-      : me
+    where:
+      ctx.scope === "COMPANY"
         ? {
-            OR: [{ assigneeId: me.id }, { assignedById: me.id }],
+            OR: [
+              { assignee: employeeTenantWhere(tenant.companyId) },
+              { assigner: employeeTenantWhere(tenant.companyId) },
+            ],
           }
-        : { id: "__none__" },
+        : ctx.scope === "TEAM" && ctx.myEmployeeId
+          ? {
+              OR: [
+                { assigneeId: { in: ctx.assignableIds } },
+                { assignedById: ctx.myEmployeeId },
+              ],
+            }
+          : ctx.myEmployeeId
+            ? {
+                OR: [
+                  { assigneeId: ctx.myEmployeeId },
+                  { assignedById: ctx.myEmployeeId },
+                ],
+              }
+            : { id: "__none__" },
     include: {
       assignee: {
         select: {
@@ -65,12 +67,8 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.error;
     const body = parsed.data;
 
-    const me = await db.employee.findFirst({
-      where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
-      select: { id: true },
-    });
-
-    const assignedById = body.assignedById || me?.id;
+    const ctx = await resolveTaskAssignContext(tenant);
+    const assignedById = body.assignedById || ctx.myEmployeeId;
     if (!assignedById) {
       return apiError(
         "No employee profile linked to assign tasks",
@@ -79,13 +77,17 @@ export async function POST(req: Request) {
       );
     }
 
-    // Non-managers may only create tasks assigned to themselves
-    const selfErr = await requireSelfOrRoles(
-      tenant,
-      body.assigneeId,
-      TASK_MANAGER_ROLES
-    );
-    if (selfErr) return selfErr;
+    if (!canAssignTo(ctx, body.assigneeId)) {
+      return apiError(
+        ctx.scope === "TEAM"
+          ? "You can only assign tasks to yourself or your direct reports"
+          : ctx.scope === "SELF"
+            ? "You can only assign tasks to yourself"
+            : "Assignee not allowed",
+        403,
+        "FORBIDDEN"
+      );
+    }
 
     if (!(await assertEmployeeInTenant(body.assigneeId, tenant.companyId))) {
       return apiError("Assignee not in your company", 403, "FORBIDDEN");
@@ -94,12 +96,26 @@ export async function POST(req: Request) {
       return apiError("Assigner not in your company", 403, "FORBIDDEN");
     }
 
+    // Team leads / employees: Assigned By must be themselves
+    if (
+      ctx.scope !== "COMPANY" &&
+      ctx.myEmployeeId &&
+      assignedById !== ctx.myEmployeeId
+    ) {
+      return apiError(
+        "Assigned By must be your own employee profile",
+        403,
+        "FORBIDDEN"
+      );
+    }
+
     const task = await db.task.create({
       data: {
         title: body.title,
         description: body.description || null,
         assigneeId: body.assigneeId,
         assignedById,
+        companyId: tenant.companyId,
         dueDate: body.dueDate ? new Date(body.dueDate) : null,
         priority: body.priority || "MEDIUM",
         category: body.category || "GENERAL",

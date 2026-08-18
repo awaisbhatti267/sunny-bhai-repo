@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
 import { employeeTenantWhere } from "@/lib/tenant";
+import { resolveTaskAssignContext } from "@/lib/task-scope";
 import { parseBody, serverError } from "@/lib/validate";
 import { taskCommentSchema, taskPatchSchema } from "@/lib/validators";
 
@@ -47,6 +48,10 @@ export async function GET(
         select: { id: true, firstName: true, lastName: true },
       },
       comments: { orderBy: { createdAt: "asc" } },
+      submissions: {
+        orderBy: { createdAt: "desc" },
+        take: 5,
+      },
     },
   });
   if (!task) return apiError("Not found", 404, "NOT_FOUND");
@@ -68,6 +73,23 @@ export async function PATCH(
     const parsed = await parseBody(req, taskPatchSchema);
     if (!parsed.ok) return parsed.error;
     const { status, title, description, dueDate, priority } = parsed.data;
+
+    if (status) {
+      const ctx = await resolveTaskAssignContext(tenant);
+      const isManager = ctx.scope === "COMPANY" || ctx.scope === "TEAM";
+      const isAssignee = ctx.myEmployeeId === existing.assigneeId;
+      if (
+        !isManager &&
+        isAssignee &&
+        (status === "DONE" || status === "REVIEW")
+      ) {
+        return apiError(
+          "Use Submit Work to send this task for review",
+          403,
+          "FORBIDDEN"
+        );
+      }
+    }
 
     const task = await db.task.update({
       where: { id },
