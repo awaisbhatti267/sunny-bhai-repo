@@ -6,6 +6,8 @@ import Image from "next/image";
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, Briefcase, DollarSign, Shield, AlertTriangle } from "lucide-react";
 import { requirePageTenant, employeeTenantWhere } from "@/lib/tenant";
 import { EmployeeDocumentsPanel } from "@/components/employees/EmployeeDocumentsPanel";
+import EmployeeDeleteButton from "@/components/employees/EmployeeDeleteButton";
+import { HR_ROLES } from "@/lib/rbac";
 
 export default async function EmployeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,10 +47,15 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           <h1 className="text-xl font-bold text-slate-800">{emp.firstName} {emp.lastName}</h1>
           <p className="text-sm text-slate-500">{emp.empCode} · {emp.position.title} · {emp.department.name}</p>
         </div>
-        <Link href={`/dashboard/employees/${id}/edit`}
-          className="flex items-center gap-1.5 text-sm bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">
-          <Edit className="w-4 h-4" /> Edit
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href={`/dashboard/employees/${id}/edit`}
+            className="flex items-center gap-1.5 text-sm bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">
+            <Edit className="w-4 h-4" /> Edit
+          </Link>
+          {HR_ROLES.includes(tenant.role) && (
+            <EmployeeDeleteButton employeeId={id} />
+          )}
+        </div>
       </div>
 
       {/* Profile Card */}
