@@ -1,4 +1,4 @@
-# FUNCTIONAL & API TEST REPORT — WorkNest HCM
+# FUNCTIONAL & API TEST REPORT — EmpHCM
 
 **Date:** 2026-08-13T09:55:29.807Z  
 **Phase:** 2 — Functional and API Testing  

@@ -92,6 +92,18 @@ export async function PayrollContent({
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <Link
+            href="/dashboard/payroll/overtime"
+            className="text-sm border border-indigo-200 bg-indigo-50 text-indigo-800 rounded-xl px-3 py-2 font-semibold hover:bg-indigo-100"
+          >
+            OT Approval
+          </Link>
+          <Link
+            href="/dashboard/settings/payroll"
+            className="text-sm border border-slate-200 bg-white text-slate-700 rounded-xl px-3 py-2 font-semibold hover:bg-slate-50"
+          >
+            Payroll Settings
+          </Link>
+          <Link
             href="/dashboard/payroll/payslip-requests"
             className="text-sm border border-amber-200 bg-amber-50 text-amber-800 rounded-xl px-3 py-2 font-semibold hover:bg-amber-100"
           >

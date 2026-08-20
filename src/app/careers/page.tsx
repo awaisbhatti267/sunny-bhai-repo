@@ -8,7 +8,7 @@ export default async function CareersPage({
   searchParams: Promise<{ company?: string }>;
 }) {
   const params = await searchParams;
-  const companySlug = params.company || "worknest-demo";
+  const companySlug = params.company || "emphcm-demo";
 
   const jobs = await db.jobPosting.findMany({
     where: {
@@ -41,10 +41,10 @@ export default async function CareersPage({
         <div className="max-w-4xl mx-auto px-4 py-5 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-sm">
-              WN
+              EH
             </div>
             <div>
-              <p className="font-bold text-slate-800">WorkNest Careers</p>
+              <p className="font-bold text-slate-800">EmpHCM Careers</p>
               <p className="text-xs text-slate-500">Open positions</p>
             </div>
           </div>

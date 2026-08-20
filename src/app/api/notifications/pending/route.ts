@@ -1,6 +1,15 @@
+import { unstable_cache } from "next/cache";
 import { requireTenant, apiError } from "@/lib/api-auth";
 import { getPendingApprovals } from "@/lib/pending-approvals";
 import { serverError } from "@/lib/validate";
+
+function cachedPending(companyId: string, role: string, userId: string) {
+  return unstable_cache(
+    () => getPendingApprovals({ companyId, role, userId }),
+    ["pending-inbox", companyId, role, userId],
+    { revalidate: 30, tags: ["pending-inbox", `pending-${companyId}`] }
+  )();
+}
 
 /** Live pending approvals inbox for topbar Bell (role-aware). */
 export async function GET() {
@@ -9,11 +18,11 @@ export async function GET() {
   if (!tenant.companyId) return apiError("No company", 400);
 
   try {
-    const pending = await getPendingApprovals({
-      companyId: tenant.companyId,
-      role: tenant.role,
-      userId: tenant.userId,
-    });
+    const pending = await cachedPending(
+      tenant.companyId,
+      tenant.role,
+      tenant.userId
+    );
     return Response.json({ success: true, ...pending });
   } catch (err) {
     return serverError(

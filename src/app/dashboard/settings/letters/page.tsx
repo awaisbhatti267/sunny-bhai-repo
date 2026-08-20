@@ -58,7 +58,7 @@ export default async function LetterSettingsPage() {
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Import your company letterhead, manage templates, and preview in real time.
-            WorkNest built-in letter types stay available as defaults.
+            EmpHCM built-in letter types stay available as defaults.
           </p>
         </div>
       </div>

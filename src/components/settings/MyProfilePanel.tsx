@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import { getInitials } from "@/lib/utils";
 import type { MyProfileDTO } from "@/lib/me-profile";
-import { EmployeeIdCard } from "./EmployeeIdCard";
+import dynamic from "next/dynamic";
+
+const EmployeeIdCard = dynamic(
+  () => import("./EmployeeIdCard").then((m) => m.EmployeeIdCard),
+  { ssr: false }
+);
 import { ProfileChangeRequestForm } from "./ProfileChangeRequestForm";
 import {
   ProfileChangeRequestList,

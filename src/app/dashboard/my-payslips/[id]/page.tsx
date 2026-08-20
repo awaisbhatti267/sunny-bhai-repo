@@ -102,7 +102,7 @@ export default async function MyPayslipDetailPage({
         <div className="print-letterhead bg-gradient-to-r from-slate-900 to-blue-900 text-white px-8 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <span className="font-bold text-lg">WorkNest</span>
+              <span className="font-bold text-lg">EmpHCM</span>
               <p className="text-sm text-blue-200">Payslip</p>
             </div>
             <div className="text-right">

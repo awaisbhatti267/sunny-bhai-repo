@@ -20,7 +20,7 @@ export async function PATCH(
   try {
     const parsed = await parseBody(req, leaveStatusSchema);
     if (!parsed.ok) return parsed.error;
-    const { status, comments } = parsed.data;
+    const { status, comments, approvedPayImpact, hrOverrideReason } = parsed.data;
 
     // Preserve prior behavior: only APPROVED / REJECTED / CANCELLED
     if (!["APPROVED", "REJECTED", "CANCELLED"].includes(status)) {
@@ -29,7 +29,10 @@ export async function PATCH(
 
     const existing = await db.leaveRequest.findFirst({
       where: { id, ...viaEmployee(tenant.companyId) },
-      include: { employee: { select: { userId: true } } },
+      include: {
+        employee: { select: { userId: true } },
+        leaveType: { select: { isPaid: true, id: true } },
+      },
     });
     if (!existing) return apiError("Leave request not found", 404, "NOT_FOUND");
 
@@ -56,6 +59,43 @@ export async function PATCH(
 
     const roleErr = await requireRoles(tenant, [...APPROVER_ROLES]);
     if (roleErr) return roleErr;
+
+    if (status === "APPROVED") {
+      const impact =
+        approvedPayImpact ??
+        (existing.leaveType.isPaid ? "PAID" : "UNPAID");
+
+      if (impact === "PAID") {
+        const { getLeaveBalance } = await import("@/lib/hr-rules");
+        const bal = await getLeaveBalance({
+          employeeId: existing.employeeId,
+          leaveTypeId: existing.leaveTypeId,
+        });
+        if (bal.remaining < existing.totalDays) {
+          return apiError(
+            "Insufficient leave balance to approve as paid leave",
+            422,
+            "VALIDATION"
+          );
+        }
+      }
+
+      const leave = await db.leaveRequest.update({
+        where: { id },
+        data: {
+          status,
+          comments: comments || null,
+          approvedById: tenant.userId,
+          approvedAt: new Date(),
+          approvedPayImpact: impact,
+          hrOverrideReason: hrOverrideReason?.trim() || null,
+        },
+      });
+
+      const { revalidateModule } = await import("@/lib/revalidate");
+      revalidateModule("leave");
+      return Response.json({ success: true, leave });
+    }
 
     const leave = await db.leaveRequest.update({
       where: { id },

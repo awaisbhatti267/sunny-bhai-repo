@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "WorkNest — Smart HR Management",
+  title: "EmpHCM — Smart Workforce and Project Management",
   description: "All-in-one workforce management platform for modern companies",
 };
 

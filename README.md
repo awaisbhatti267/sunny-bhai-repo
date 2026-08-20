@@ -1,4 +1,4 @@
-# WorkNest HCM
+# EmpHCM
 
 Full-stack HR / HCM platform: **Next.js (React + TypeScript)** UI and API in one app, **Prisma** → **Supabase Postgres**, files on **Supabase Storage**, auth via **Auth.js / NextAuth**.
 

@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
   // Tree-shake lucide-react (and similar) so barrel imports don't ship the full icon set
   experimental: {
     optimizePackageImports: ["lucide-react"],
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
   images: {
     unoptimized: true,

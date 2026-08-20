@@ -1,4 +1,4 @@
-# UI Responsiveness Audit — WorkNest HCM
+# UI Responsiveness Audit — EmpHCM
 
 **Date:** 2026-08-13  
 **Scope:** Frontend layout/CSS only (no API/DB/permission changes)  

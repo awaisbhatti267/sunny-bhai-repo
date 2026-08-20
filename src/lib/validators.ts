@@ -3,6 +3,8 @@ import { ROLES } from "./rbac";
 
 export {
   changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   leaveCreateSchema,
   expenseCreateSchema,
   zodErrorMessage,
@@ -98,11 +100,26 @@ export const employeeUpdateSchema = employeeCreateSchema.partial().extend({
   confirmationDate: optionalString,
   status: z.string().optional(),
   basicSalary: z.coerce.number().nonnegative().optional(),
+  /** Login / system role (User.role) — e.g. HR, HR_MANAGER, EMPLOYEE */
+  systemRole: z
+    .enum([
+      "EMPLOYEE",
+      "HR",
+      "HR_MANAGER",
+      "DEPT_HEAD",
+      "RECRUITER",
+      "FINANCE",
+      "SUPER_ADMIN",
+    ])
+    .optional(),
 });
 
 export const leaveStatusSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "CANCELLED", "PENDING"]),
   comments: optionalString,
+  /** HR sets at approval: PAID = no salary cut, UNPAID = LOP deduction */
+  approvedPayImpact: z.enum(["PAID", "UNPAID"]).optional(),
+  hrOverrideReason: optionalString,
 });
 
 export const leaveBalanceQuerySchema = z.object({
@@ -358,7 +375,7 @@ export const careersJobsQuerySchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((v) => (v && v.length > 0 ? v : "worknest-demo")),
+    .transform((v) => (v && v.length > 0 ? v : "emphcm-demo")),
 });
 
 export const manpowerCreateSchema = z.object({

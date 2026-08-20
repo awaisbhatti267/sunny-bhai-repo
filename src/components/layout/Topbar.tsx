@@ -17,6 +17,7 @@ interface TopbarProps {
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",
   HR_MANAGER: "HR Manager",
+  HR: "HR",
   DEPT_HEAD: "Dept. Head",
   EMPLOYEE: "Employee",
   RECRUITER: "Recruiter",
@@ -26,6 +27,7 @@ const ROLE_LABELS: Record<string, string> = {
 const ROLE_COLORS: Record<string, string> = {
   SUPER_ADMIN: "bg-purple-100 text-purple-700",
   HR_MANAGER: "bg-blue-100 text-blue-700",
+  HR: "bg-sky-100 text-sky-700",
   DEPT_HEAD: "bg-cyan-100 text-cyan-700",
   EMPLOYEE: "bg-green-100 text-green-700",
   RECRUITER: "bg-orange-100 text-orange-700",

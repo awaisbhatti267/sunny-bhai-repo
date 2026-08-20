@@ -317,7 +317,7 @@ async function main() {
     where: { email: "ahmed@hcm.com", status: "ACTIVE" },
   });
   const company = await db.company.findFirst({
-    where: { slug: "worknest-demo" },
+    where: { slug: "emphcm-demo" },
   });
   const leaveType = company
     ? await db.leaveType.findFirst({ where: { companyId: company.id } })
@@ -338,7 +338,7 @@ async function main() {
   // UI — public + authenticated page smoke (HTML)
   // ════════════════════════════════════════════════════════════
   const publicPages = [
-    { id: "UI-LOGIN", path: "/login", markers: ["email", "password", "WorkNest|/login|Sign"] },
+    { id: "UI-LOGIN", path: "/login", markers: ["email", "password", "EmpHCM|/login|Sign"] },
     { id: "UI-REGISTER", path: "/register", markers: ["email|password|Register|company"] },
   ];
 
@@ -374,7 +374,7 @@ async function main() {
   }
 
   const empPages: { id: string; path: string; expectOk: boolean; markers?: string[] }[] = [
-    { id: "UI-DASH", path: "/dashboard", expectOk: true, markers: ["Dashboard|WorkNest|Leave|Attendance"] },
+    { id: "UI-DASH", path: "/dashboard", expectOk: true, markers: ["Dashboard|EmpHCM|Leave|Attendance"] },
     { id: "UI-LEAVE", path: "/dashboard/leave", expectOk: true, markers: ["Leave|balance|Request"] },
     { id: "UI-LEAVE-NEW", path: "/dashboard/leave/new", expectOk: true, markers: ["fromDate|toDate|reason|Leave|form"] },
     { id: "UI-ATT", path: "/dashboard/attendance", expectOk: true, markers: ["Attendance|Present|Check"] },
@@ -1358,7 +1358,7 @@ ${(f.steps || ["See test"]).map((s, n) => `${n + 1}. ${s}`).join("\n")}
         ? "PASS WITH ISSUES"
         : "PASS";
 
-  const md = `# UI / E2E / PERFORMANCE / ERROR / REGRESSION REPORT — WorkNest HCM
+  const md = `# UI / E2E / PERFORMANCE / ERROR / REGRESSION REPORT — EmpHCM
 
 **Date:** ${new Date().toISOString()}  
 **Phase:** 4 — UI, E2E, Performance, Error Handling, Regression  
@@ -1424,7 +1424,7 @@ ${results.map((r) => `| ${r.status} | ${r.id} | ${r.name} | ${r.area} |`).join("
 
   const regFailed = failed.filter((f) => f.area === "Regression");
   const regAll = byArea("Regression");
-  const regMd = `# REGRESSION TEST REPORT — WorkNest HCM
+  const regMd = `# REGRESSION TEST REPORT — EmpHCM
 
 **Date:** ${new Date().toISOString()}  
 **Phase:** 4 (regression section)  

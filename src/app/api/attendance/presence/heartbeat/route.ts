@@ -37,13 +37,12 @@ export async function POST(req: Request) {
     return Response.json({
       success: true,
       paused: result.paused,
-      openSegmentId: "openSegmentId" in result ? result.openSegmentId : null,
-      activeSeconds: result.summary.activeSeconds,
-      spanSeconds: result.summary.spanSeconds,
-      tracking: result.summary.tracking,
-      pausedState: result.summary.paused,
-      pauseReason: result.summary.pauseReason,
-      segments: result.summary.segments,
+      openSegmentId: result.openSegmentId,
+      sessionSeconds: result.sessionSeconds,
+      activeSeconds: result.activeSeconds,
+      spanSeconds: result.spanSeconds,
+      tracking: result.tracking,
+      pausedState: result.paused,
     });
   } catch (err) {
     return serverError("attendance-presence-heartbeat", err, "Heartbeat failed");

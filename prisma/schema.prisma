@@ -25,7 +25,7 @@ model Company {
   primaryColor          String   @default("#2563EB")
   /// Company brand secondary (sidebar / dark chrome). Hex #RRGGBB.
   secondaryColor        String   @default("#0F172A")
-  // Company certificate letterhead (Phase 1). Null = WorkNest default chrome.
+  // Company certificate letterhead (Phase 1). Null = EmpHCM default chrome.
   letterheadHeaderUrl   String?
   letterheadFooterUrl   String?
   useCustomLetterhead   Boolean  @default(false)
@@ -74,6 +74,12 @@ model Company {
   performanceReviews PerformanceReview[]
   hrLetters       HRLetter[]
   tasks           Task[]
+  workSchedules   WorkSchedule[]
+  overtimeSettings OvertimeSettings?
+  taxSettings     TaxSettings?
+  overtimeRecords OvertimeRecord[]
+  payrollAdjustments PayrollAdjustment[]
+  payrollAuditLogs PayrollAuditLog[]
 }
 
 model User {
@@ -97,10 +103,12 @@ model User {
   communityChannelMemberships CommunityChannelMember[]
   directConversationMemberships DirectConversationMember[]
   directMessages DirectMessage[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([companyId])
   @@index([companyId, role])
   @@index([isActive])
+  @@index([companyId, name])
 }
 
 /// Per-email login failure / lockout state (works across serverless instances)
@@ -112,6 +120,21 @@ model LoginLockout {
   updatedAt   DateTime  @updatedAt
 
   @@index([lockedUntil])
+}
+
+/// One-time password reset tokens (hashed at rest)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([userId, createdAt])
 }
 
 model Department {
@@ -185,6 +208,8 @@ model Employee {
   bankName          String?
   bankAccount       String?
   basicSalary       Float               @default(0)
+  /// Optional override; null = company default work schedule
+  workScheduleId    String?
   managerId         String?
   avatar            String?
   cnicFront         String?
@@ -195,6 +220,7 @@ model Employee {
   updatedAt         DateTime            @updatedAt
   user              User                @relation(fields: [userId], references: [id])
   company           Company?            @relation(fields: [companyId], references: [id])
+  workSchedule      WorkSchedule?       @relation(fields: [workScheduleId], references: [id], onDelete: SetNull)
   department        Department          @relation(fields: [departmentId], references: [id])
   position          Position            @relation(fields: [positionId], references: [id])
   attendance        Attendance[]
@@ -206,6 +232,8 @@ model Employee {
   presenceSegments  AttendancePresenceSegment[]
   leaveRequests     LeaveRequest[]
   payrollRecords    PayrollRecord[]
+  overtimeRecords   OvertimeRecord[]
+  payrollAdjustments PayrollAdjustment[]
   performanceReviews PerformanceReview[]
   reviewsAsReviewer  PerformanceReview[] @relation("PerformanceReviewer")
   trainings         EmployeeTraining[]
@@ -228,6 +256,11 @@ model Employee {
   @@index([joiningDate])
   @@index([companyId])
   @@index([companyId, status])
+  @@index([companyId, createdAt])
+  @@index([companyId, firstName])
+  @@index([companyId, lastName])
+  @@index([firstName])
+  @@index([lastName])
 }
 
 model EmergencyContact {
@@ -279,6 +312,9 @@ model LeaveRequest {
   status       String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
   approvedById String?
   approvedAt   DateTime?
+  /// HR decision at approval: PAID (no cut) | UNPAID (LOP deduction)
+  approvedPayImpact String?
+  hrOverrideReason  String?
   comments     String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -313,6 +349,7 @@ model Attendance {
   employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   company      Company?  @relation(fields: [companyId], references: [id])
   presenceSegments AttendancePresenceSegment[]
+  overtimeRecord   OvertimeRecord?
 
   @@unique([employeeId, date])
   @@index([date])
@@ -464,6 +501,8 @@ model PayrollRecord {
   processedAt     DateTime?
   paidAt          DateTime?
   notes           String?
+  /// JSON line-item breakdown for payslip detail
+  breakdownJson   String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   employee        Employee @relation(fields: [employeeId], references: [id])
@@ -1018,4 +1057,125 @@ model DirectMessage {
   @@index([conversationId, createdAt])
   @@index([companyId, createdAt])
   @@index([authorId])
+}
+
+/// Company or employee-specific work schedule (supports day/night shifts).
+model WorkSchedule {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String    @default("Default")
+  /// HH:mm local company time
+  startTime     String    @default("09:30")
+  endTime       String    @default("17:00")
+  breakMinutes  Int       @default(50)
+  /// JSON array of weekday numbers: 1=Mon … 7=Sun
+  workingDays   String    @default("[1,2,3,4,5]")
+  isNightShift  Boolean   @default(false)
+  isDefault     Boolean   @default(true)
+  effectiveFrom DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employees     Employee[]
+
+  @@index([companyId, isDefault])
+}
+
+/// HR-configurable overtime payment rules.
+model OvertimeSettings {
+  id                      String  @id @default(cuid())
+  companyId               String  @unique
+  /// FIXED_HOURLY | SALARY_BASED | MULTIPLIER
+  method                  String  @default("FIXED_HOURLY")
+  fixedHourlyRate         Float   @default(300)
+  salaryMultiplier        Float   @default(1.5)
+  weekdayRate             Float?
+  weekendRate             Float?
+  holidayRate             Float?
+  minOtMinutes            Int     @default(15)
+  roundingMinutes         Int     @default(1)
+  requiresApproval        Boolean @default(true)
+  autoApproveUnderMinutes Int     @default(0)
+  company                 Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+/// Configurable tax rules (effective-dated brackets).
+model TaxSettings {
+  id               String   @id @default(cuid())
+  companyId        String   @unique
+  taxYear          Int
+  /// PROGRESSIVE | FLAT | FIXED
+  method           String   @default("PROGRESSIVE")
+  flatRate         Float?
+  fixedMonthlyTax  Float?
+  taxFreeThreshold Float    @default(0)
+  /// JSON: [{ limit, rate }] annual slabs
+  bracketsJson     String
+  effectiveFrom    DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+/// Daily overtime detected from attendance — requires HR approval when configured.
+model OvertimeRecord {
+  id             String    @id @default(cuid())
+  companyId      String
+  employeeId     String
+  attendanceId   String?   @unique
+  date           DateTime
+  otMinutes      Int
+  otRate         Float
+  otAmount       Float
+  /// DETECTED | PENDING | APPROVED | REJECTED
+  status         String    @default("PENDING")
+  reviewerUserId String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendance     Attendance? @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
+
+  @@unique([employeeId, date])
+  @@index([companyId, status, date])
+}
+
+/// Manual payroll line items (bonus, loan, correction, etc.).
+model PayrollAdjustment {
+  id          String   @id @default(cuid())
+  companyId   String
+  employeeId  String
+  month       Int
+  year        Int
+  /// BONUS | COMMISSION | REIMBURSEMENT | CORRECTION | MANUAL_OT | ADVANCE | LOAN | OTHER_EARNING | OTHER_DEDUCTION
+  type        String
+  amount      Float
+  isTaxable   Boolean  @default(true)
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, year, month])
+  @@index([employeeId, year, month])
+}
+
+/// Immutable audit trail for payroll-sensitive changes.
+model PayrollAuditLog {
+  id         String   @id @default(cuid())
+  companyId  String
+  entityType String
+  entityId   String?
+  action     String
+  oldValue   String?
+  newValue   String?
+  userId     String?
+  reason     String?
+  createdAt  DateTime @default(now())
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([entityType, entityId])
 }

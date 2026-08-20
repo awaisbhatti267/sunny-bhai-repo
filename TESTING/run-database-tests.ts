@@ -1006,7 +1006,7 @@ async function writeReport(allowDestructive: boolean, readUrl: string) {
 `;
   });
 
-  const md = `# DATABASE TEST REPORT — WorkNest HCM
+  const md = `# DATABASE TEST REPORT — EmpHCM
 
 **Date:** ${new Date().toISOString()}  
 **Phase:** 1 — Database Testing  

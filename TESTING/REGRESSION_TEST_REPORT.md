@@ -1,4 +1,4 @@
-# REGRESSION TEST REPORT — WorkNest HCM
+# REGRESSION TEST REPORT — EmpHCM
 
 **Date:** 2026-08-13T10:53:04.906Z  
 **Phase:** 4 (regression section)  

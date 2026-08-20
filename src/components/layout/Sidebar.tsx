@@ -14,7 +14,7 @@ type SidebarProps = {
  * does not block every navigation on remote DB counts.
  */
 export async function Sidebar({
-  companyName = "WorkNest",
+  companyName = "EmpHCM",
   companyLogo = null,
   role = "EMPLOYEE",
 }: SidebarProps) {

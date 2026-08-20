@@ -1,4 +1,4 @@
-# Deploy WorkNest to Vercel (execute checklist)
+# Deploy EmpHCM to Vercel (execute checklist)
 
 UI and API deploy together on **one** Vercel project. Supabase stays the database and file host.
 

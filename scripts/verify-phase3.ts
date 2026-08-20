@@ -30,7 +30,7 @@ async function main() {
   const db = new PrismaClient();
 
   const company = await db.company.findFirst({
-    where: { slug: "worknest-demo" },
+    where: { slug: "emphcm-demo" },
   });
   if (!company) throw new Error("Demo company missing");
 

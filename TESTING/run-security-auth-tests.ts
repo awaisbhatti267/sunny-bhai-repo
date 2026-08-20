@@ -360,7 +360,7 @@ async function main() {
   }
 
   // Public paths still public
-  for (const ep of ["/api/health", "/api/auth/csrf", "/api/careers/jobs?company=worknest-demo"]) {
+  for (const ep of ["/api/health", "/api/auth/csrf", "/api/careers/jobs?company=emphcm-demo"]) {
     const r = await api(null, ep);
     expect(
       `AUTH-PUBLIC-${ep.replace(/\W+/g, "_").slice(0, 40)}`,
@@ -1154,7 +1154,7 @@ ${(f.steps || ["See test"]).map((s, n) => `${n + 1}. ${s}`).join("\n")}
 `;
   });
 
-  const md = `# SECURITY / AUTH / RBAC TEST REPORT — WorkNest HCM
+  const md = `# SECURITY / AUTH / RBAC TEST REPORT — EmpHCM
 
 **Date:** ${new Date().toISOString()}  
 **Phase:** 3 — Authentication, Authorization, Security  

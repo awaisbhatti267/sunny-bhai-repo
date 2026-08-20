@@ -70,6 +70,11 @@ export const SIDEBAR_NAV: SidebarNavGroup[] = [
         icon: "FileText",
       },
       {
+        href: "/dashboard/my-earnings",
+        label: "My Earnings",
+        icon: "TrendingUp",
+      },
+      {
         href: "/dashboard/my-payslips",
         label: "My Payslips",
         icon: "Wallet",

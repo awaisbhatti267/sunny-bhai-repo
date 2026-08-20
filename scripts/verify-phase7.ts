@@ -83,7 +83,7 @@ function main() {
     "careers requires company"
   );
   assert(
-    careersJobsQuerySchema.safeParse({ company: "worknest-demo" }).success,
+    careersJobsQuerySchema.safeParse({ company: "emphcm-demo" }).success,
     "careers ok"
   );
   assert(exportQuerySchema.safeParse({ module: "payroll" }).success, "export ok");

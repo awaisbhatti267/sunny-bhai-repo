@@ -1,44 +1,67 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import {
+  contactInboxEmail,
+  inboundLeadSchema,
+  leadNotificationHtml,
+} from "@/lib/lead-notify";
+import { sendEmail, isMailConfigured } from "@/lib/mail";
 import { parseBody, serverError } from "@/lib/validate";
-
-const leadCaptureSchema = z.object({
-  fullName: z.string().min(2, "Full name is required").max(100),
-  email: z.string().email("Valid work email is required"),
-  companyName: z.string().min(2, "Company name is required").max(120),
-  phone: z.string().min(7, "Valid phone number is required").max(25),
-  employeeCount: z.string().default("1-50"),
-  primaryNeed: z.string().optional().default("Full HCM Platform"),
-  message: z.string().max(1000).optional(),
-});
 
 export async function POST(req: Request) {
   try {
-    const parsed = await parseBody(req, leadCaptureSchema);
+    const parsed = await parseBody(req, inboundLeadSchema);
     if (!parsed.ok) return parsed.error;
 
     const lead = parsed.data;
+    const inbox = contactInboxEmail();
 
-    // Log the lead for sales followup (can also integrate with CRM / email / Webhook)
-    console.log("[LEAD_CAPTURE] New Book-a-Demo request received:", {
+    console.log("[LEAD_CAPTURE]", {
+      source: lead.source,
       fullName: lead.fullName,
       email: lead.email,
+      topic: lead.topic,
       companyName: lead.companyName,
-      phone: lead.phone,
-      employeeCount: lead.employeeCount,
-      primaryNeed: lead.primaryNeed,
       timestamp: new Date().toISOString(),
     });
 
+    const subjectPrefix =
+      lead.source === "contact" ? "Contact" : "Demo request";
+    const mail = await sendEmail({
+      to: inbox,
+      replyTo: lead.email,
+      subject: `[EmpHCM ${subjectPrefix}] ${lead.topic} — ${lead.fullName}`,
+      html: leadNotificationHtml(lead),
+    });
+
+    if (!mail.ok) {
+      console.error("[LEAD_CAPTURE] email failed:", mail.error);
+      if (isMailConfigured()) {
+        return NextResponse.json(
+          {
+            error:
+              mail.error ||
+              "Could not send your message. Please email us directly.",
+            code: "SERVER_ERROR",
+          },
+          { status: 503 }
+        );
+      }
+    }
+
+    const successMessage =
+      lead.source === "contact"
+        ? "Thank you! We received your message and will respond within one business day."
+        : "Thank you! Our team will contact you within 2 business hours.";
+
     return NextResponse.json({
       success: true,
-      message: "Thank you! Our enterprise solution specialist will contact you within 2 business hours.",
+      message: successMessage,
       lead: {
         companyName: lead.companyName,
         contactName: lead.fullName,
       },
     });
   } catch (err: unknown) {
-    return serverError("leads", err, "Failed to submit demo request");
+    return serverError("leads", err, "Failed to submit your message");
   }
 }

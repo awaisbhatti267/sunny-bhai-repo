@@ -96,7 +96,7 @@ async function main() {
 
     // --- Tenant bootstrap ---
     const company = await db.company.findFirst({
-      where: { slug: "worknest-demo" },
+      where: { slug: "emphcm-demo" },
     });
     assert(!!company, "demo company exists");
 

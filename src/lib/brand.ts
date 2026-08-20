@@ -1,5 +1,12 @@
 /** Company brand color helpers (primary / secondary theme). */
 
+/** Platform product identity (marketing + default chrome). */
+export const PRODUCT_NAME = "EmpHCM";
+export const PRODUCT_FULL_NAME = "EmpHCM";
+export const PRODUCT_TAGLINE = "Smart Workforce and Project Management";
+export const PRODUCT_DOMAIN = "emphcm.com";
+export const PRODUCT_LOGO_LETTER = "E";
+
 export const DEFAULT_PRIMARY = "#2563EB";
 export const DEFAULT_SECONDARY = "#0F172A";
 
@@ -98,7 +105,7 @@ export function brandCssVars(
 
 export const BRAND_PRESETS: { label: string; primary: string; secondary: string }[] =
   [
-    { label: "WorkNest Blue", primary: "#2563EB", secondary: "#0F172A" },
+    { label: "EmpHCM Blue", primary: "#2563EB", secondary: "#0F172A" },
     { label: "Teal", primary: "#0D9488", secondary: "#134E4A" },
     { label: "Forest", primary: "#059669", secondary: "#14532D" },
     { label: "Indigo", primary: "#4F46E5", secondary: "#1E1B4B" },

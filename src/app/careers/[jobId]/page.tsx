@@ -37,9 +37,9 @@ export default async function CareerJobPage({
           </Link>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-xs">
-              WN
+              EH
             </div>
-            <span className="font-bold text-slate-800">WorkNest Careers</span>
+            <span className="font-bold text-slate-800">EmpHCM Careers</span>
           </div>
         </div>
       </header>

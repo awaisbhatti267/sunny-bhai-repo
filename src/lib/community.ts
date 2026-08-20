@@ -37,11 +37,20 @@ export async function isChannelMember(
   return !!m;
 }
 
-/** Ensure #general + one channel per department; migrate orphan messages. */
+/** Ensure #general + one channel per department; migrate orphan messages.
+ * Hot path: if already ensured recently for this company, only join the actor to #general.
+ */
+const ensureCache = new Map<string, number>();
+const ENSURE_TTL_MS = 5 * 60_000;
+
 export async function ensureCommunityChannelsForCompany(
   companyId: string,
   actorUserId: string
 ): Promise<void> {
+  const now = Date.now();
+  const last = ensureCache.get(companyId) ?? 0;
+  const recentlyEnsured = now - last < ENSURE_TTL_MS;
+
   let creatorId = actorUserId;
   const actor = await db.user.findFirst({
     where: { id: actorUserId, companyId },
@@ -52,7 +61,7 @@ export async function ensureCommunityChannelsForCompany(
       where: {
         companyId,
         isActive: true,
-        role: { in: ["SUPER_ADMIN", "HR_MANAGER"] },
+        role: { in: ["SUPER_ADMIN", "HR_MANAGER", "HR"] },
       },
       select: { id: true },
       orderBy: { createdAt: "asc" },
@@ -78,7 +87,15 @@ export async function ensureCommunityChannelsForCompany(
     });
   }
 
-  // Auto-join all active users to #general
+  // Always ensure the current visitor is in #general (cheap upsert)
+  await db.communityChannelMember.createMany({
+    data: [{ channelId: general.id, userId: actorUserId }],
+    skipDuplicates: true,
+  });
+
+  // Full sync (all members + dept channels + orphan migrate) at most every 5 min
+  if (recentlyEnsured) return;
+
   const users = await db.user.findMany({
     where: { companyId, isActive: true },
     select: { id: true },
@@ -93,7 +110,6 @@ export async function ensureCommunityChannelsForCompany(
     });
   }
 
-  // Migrate messages without channelId into #general
   await db.communityMessage.updateMany({
     where: { companyId, channelId: null },
     data: { channelId: general.id },
@@ -104,24 +120,33 @@ export async function ensureCommunityChannelsForCompany(
     select: { id: true, name: true, code: true },
   });
 
-  for (const dept of departments) {
+  const existingDept = await db.communityChannel.findMany({
+    where: { companyId, type: "DEPARTMENT" },
+    select: { slug: true },
+  });
+  const existingSlugs = new Set(existingDept.map((c) => c.slug));
+
+  const missing = departments.filter((dept) => {
     const slug = slugifyChannelName(dept.code || dept.name);
-    const existing = await db.communityChannel.findUnique({
-      where: { companyId_slug: { companyId, slug } },
-    });
-    if (existing) continue;
-    await db.communityChannel.create({
-      data: {
+    return !existingSlugs.has(slug);
+  });
+
+  if (missing.length) {
+    await db.communityChannel.createMany({
+      data: missing.map((dept) => ({
         companyId,
         name: dept.name,
-        slug,
+        slug: slugifyChannelName(dept.code || dept.name),
         description: `${dept.name} department channel`,
         type: "DEPARTMENT",
         departmentId: dept.id,
         createdById: creatorId,
-      },
+      })),
+      skipDuplicates: true,
     });
   }
+
+  ensureCache.set(companyId, now);
 }
 
 export type CommunityChannelListItem = {
@@ -179,37 +204,43 @@ export async function listCommunityChannels(
   const rank = (t: string) =>
     t === "GENERAL" ? 0 : t === "DEPARTMENT" ? 1 : 2;
 
-  const items: CommunityChannelListItem[] = await Promise.all(
-    channels.map(async (c) => {
-      const membership = c.members[0];
-      const lastAt = c.messages[0]?.createdAt ?? null;
-      let unreadCount = 0;
-      if (membership) {
-        unreadCount = await db.communityMessage.count({
+  // One unread query per joined channel still — but only for joined ones, in parallel
+  const joined = channels.filter((c) => c.members[0]);
+  const unreadMap = new Map<string, number>();
+  if (joined.length) {
+    const counts = await Promise.all(
+      joined.map((c) =>
+        db.communityMessage.count({
           where: {
             channelId: c.id,
             companyId,
-            createdAt: { gt: membership.lastReadAt },
+            createdAt: { gt: c.members[0]!.lastReadAt },
             authorId: { not: userId },
           },
-        });
-      }
-      return {
-        id: c.id,
-        name: c.name,
-        slug: c.slug,
-        description: c.description,
-        type: c.type,
-        departmentId: c.departmentId,
-        createdById: c.createdById,
-        createdAt: c.createdAt.toISOString(),
-        memberCount: c._count.members,
-        joined: !!membership,
-        lastActivityAt: (lastAt ?? c.createdAt).toISOString(),
-        unreadCount,
-      };
-    })
-  );
+        })
+      )
+    );
+    joined.forEach((c, i) => unreadMap.set(c.id, counts[i] ?? 0));
+  }
+
+  const items: CommunityChannelListItem[] = channels.map((c) => {
+    const membership = c.members[0];
+    const lastAt = c.messages[0]?.createdAt ?? null;
+    return {
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description,
+      type: c.type,
+      departmentId: c.departmentId,
+      createdById: c.createdById,
+      createdAt: c.createdAt.toISOString(),
+      memberCount: c._count.members,
+      joined: !!membership,
+      lastActivityAt: (lastAt ?? c.createdAt).toISOString(),
+      unreadCount: unreadMap.get(c.id) ?? 0,
+    };
+  });
 
   items.sort((a, b) => {
     if (a.joined && b.joined) {

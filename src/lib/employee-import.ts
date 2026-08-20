@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 export { generateTempPassword } from "./temp-password";
 
 export const IMPORT_BATCH_SIZE = 100;
@@ -169,7 +168,8 @@ export function buildTemplateCsv(): string {
   return `${headers.join(",")}\n${sample.join(",")}\n`;
 }
 
-export function buildTemplateXlsxBuffer(): Buffer {
+export async function buildTemplateXlsxBuffer(): Promise<Buffer> {
+  const { default: XLSX } = await import("xlsx");
   const headers = templateHeaders();
   const sample = [
     "ali.khan@example.com",
@@ -202,16 +202,17 @@ export function buildTemplateXlsxBuffer(): Buffer {
 
 export type RawSheet = { headers: string[]; rows: Record<string, string>[] };
 
-export function parseSpreadsheetBuffer(
+export async function parseSpreadsheetBuffer(
   bytes: ArrayBuffer | Buffer,
   filename: string
-): RawSheet {
+): Promise<RawSheet> {
   const name = filename.toLowerCase();
   if (name.endsWith(".csv")) {
     const text = Buffer.from(bytes as ArrayBuffer).toString("utf8");
     return parseCsvText(text);
   }
 
+  const { default: XLSX } = await import("xlsx");
   const wb = XLSX.read(bytes, { type: "buffer", cellDates: true });
   const sheetName = wb.SheetNames[0];
   if (!sheetName) return { headers: [], rows: [] };

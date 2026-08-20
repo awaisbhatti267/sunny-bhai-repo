@@ -1,4 +1,4 @@
-# SECURITY / AUTH / RBAC TEST REPORT — WorkNest HCM
+# SECURITY / AUTH / RBAC TEST REPORT — EmpHCM
 
 **Date:** 2026-08-13T10:08:56.803Z  
 **Phase:** 3 — Authentication, Authorization, Security  
@@ -129,7 +129,7 @@
 | PASS | AUTH-UNAUTH-_api_export_module_employees | Unauthenticated blocked: /api/export?module=employees | Auth |
 | PASS | AUTH-PUBLIC-_api_health | Public OK: /api/health | Auth |
 | PASS | AUTH-PUBLIC-_api_auth_csrf | Public OK: /api/auth/csrf | Auth |
-| PASS | AUTH-PUBLIC-_api_careers_jobs_company_worknest_demo | Public OK: /api/careers/jobs?company=worknest-demo | Auth |
+| PASS | AUTH-PUBLIC-_api_careers_jobs_company_emphcm_demo | Public OK: /api/careers/jobs?company=emphcm-demo | Auth |
 | PASS | AUTH-DASH-REDIRECT | Unauth /dashboard redirects to login | Auth |
 | PASS | AUTH-OPEN-REDIRECT | Login callbackUrl does not open-redirect to external evil host | Security |
 | FAIL | AUTH-NO-LOCKOUT | Login rate-limit / lockout after repeated failures | Security |

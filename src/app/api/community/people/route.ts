@@ -3,7 +3,7 @@ import { requireTenant } from "@/lib/api-auth";
 import { PEOPLE_SELECT, peopleDisplayName, peoplePosition } from "@/lib/community-dm";
 import { serverError } from "@/lib/validate";
 
-const HR_ROLES_FILTER = ["HR_MANAGER", "SUPER_ADMIN"] as const;
+const HR_ROLES_FILTER = ["HR_MANAGER", "HR", "SUPER_ADMIN"] as const;
 
 export async function GET(req: Request) {
   const { tenant, error } = await requireTenant();

@@ -17,6 +17,23 @@ export const changePasswordSchema = z.object({
     .regex(/[0-9]/, "Password must include a number"),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Valid email required")
+    .transform((e) => e.toLowerCase()),
+});
+
+export const resetPasswordSchema = z.object({
+  token: nonempty("Reset token required"),
+  newPassword: z
+    .string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(/[A-Za-z]/, "Password must include a letter")
+    .regex(/[0-9]/, "Password must include a number"),
+});
+
 export const leaveCreateSchema = z
   .object({
     employeeId: z.string().trim().optional().nullable(),

@@ -16,6 +16,7 @@ import {
   startPresenceOnCheckIn,
 } from "@/lib/attendance-presence";
 import { parseBody, serverError } from "@/lib/validate";
+import { parseLocalDateKey, toLocalDateKey } from "@/lib/dates";
 import { attendanceCreateSchema } from "@/lib/validators";
 
 function combineDateTime(
@@ -54,8 +55,10 @@ export async function POST(req: Request) {
     ]);
     if (selfErr) return selfErr;
 
-    const day = new Date(date);
-    day.setHours(0, 0, 0, 0);
+    const day =
+      typeof date === "string"
+        ? parseLocalDateKey(date)
+        : parseLocalDateKey(toLocalDateKey(date));
 
     if (await hasApprovedLeaveOnDate(employeeId, day)) {
       return apiError(
@@ -75,6 +78,30 @@ export async function POST(req: Request) {
 
     const checkInDate = combineDateTime(day, checkIn);
     const checkOutDate = combineDateTime(day, checkOut);
+
+    const me = await db.employee.findFirst({
+      where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
+      select: { id: true },
+    });
+    const isSelf = me?.id === employeeId;
+
+    if (isSelf && checkInDate && !checkOutDate) {
+      const openSession = await db.attendance.findFirst({
+        where: {
+          employeeId,
+          companyId: tenant.companyId,
+          checkIn: { not: null },
+          checkOut: null,
+        },
+      });
+      if (openSession) {
+        return apiError(
+          "Already checked in. Clock out before checking in again.",
+          409,
+          "CONFLICT"
+        );
+      }
+    }
 
     if (checkInDate && checkOutDate) {
       spanHours =
@@ -113,12 +140,6 @@ export async function POST(req: Request) {
       },
     });
 
-    const me = await db.employee.findFirst({
-      where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
-      select: { id: true },
-    });
-    const isSelf = me?.id === employeeId;
-
     if (isSelf && checkInDate && !checkOutDate) {
       await startPresenceOnCheckIn({
         companyId: tenant.companyId,
@@ -129,6 +150,17 @@ export async function POST(req: Request) {
 
     if (isSelf && checkInDate && checkOutDate) {
       await finalizePresenceOnCheckOut({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+      });
+
+      const { syncOvertimeFromAttendance } = await import(
+        "@/lib/payroll-engine/sync-overtime"
+      );
+      await syncOvertimeFromAttendance({
         companyId: tenant.companyId,
         employeeId,
         attendanceId: attendance.id,

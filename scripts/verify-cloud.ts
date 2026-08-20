@@ -28,7 +28,7 @@ async function main() {
   const prisma = new PrismaClient();
   const userCount = await prisma.user.count();
   const company = await prisma.company.findFirst({
-    where: { slug: "worknest-demo" },
+    where: { slug: "emphcm-demo" },
   });
   const admin = await prisma.user.findUnique({
     where: { email: "admin@hcm.com" },

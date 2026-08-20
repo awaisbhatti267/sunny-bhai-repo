@@ -636,7 +636,7 @@ export function CommunityWorkspace({
                     <div
                       key={m.id}
                       className={cn(
-                        "flex gap-2 group",
+                        "flex gap-2 group [content-visibility:auto] [contain-intrinsic-size:auto_64px]",
                         mine ? "justify-end" : "justify-start"
                       )}
                     >

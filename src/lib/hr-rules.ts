@@ -299,29 +299,14 @@ export function calcHourlyRate(basicSalary: number): number {
   return basicSalary / 240;
 }
 
+import { calcTaxLegacy } from "@/lib/payroll-engine/tax";
+
 /**
  * Approximate Pakistan monthly income tax on taxable salary (simplified slabs).
- * Annualize monthly * 12, apply FY-style progressive slabs, divide by 12.
+ * Delegates to payroll-engine (configurable via TaxSettings for live/final payroll).
  */
 export function calcTax(monthlyTaxable: number): number {
-  const annual = Math.max(0, monthlyTaxable) * 12;
-  const slabs: [number, number][] = [
-    [600000, 0],
-    [1200000, 0.05],
-    [2200000, 0.15],
-    [3200000, 0.25],
-    [4100000, 0.3],
-    [Infinity, 0.35],
-  ];
-  let tax = 0;
-  let prev = 0;
-  for (const [limit, rate] of slabs) {
-    const chunk = Math.min(annual, limit) - prev;
-    if (chunk > 0) tax += chunk * rate;
-    if (annual <= limit) break;
-    prev = limit;
-  }
-  return Math.round(tax / 12);
+  return calcTaxLegacy(monthlyTaxable);
 }
 
 /** Suggested F&F: 1 month basic + unpaid leave encashment stub (unused paid leave * daily). */

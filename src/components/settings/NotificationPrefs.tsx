@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 
-const STORAGE_KEY = "worknest-notification-prefs";
+const STORAGE_KEY = "emphcm-notification-prefs";
 
 type Prefs = {
   emailEnabled: boolean;

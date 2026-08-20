@@ -51,7 +51,7 @@ export function EmployeeIdCard({ data }: { data: IdCardData }) {
   const [busy, setBusy] = useState<DownloadKind>(null);
   const [qrFg, setQrFg] = useState("#2563EB");
   const fullName = `${data.firstName} ${data.lastName}`.trim();
-  const qrValue = `WORKNEST|${data.companySlug}|${data.empCode}|${fullName}`;
+  const qrValue = `EMPHCM|${data.companySlug}|${data.empCode}|${fullName}`;
 
   useEffect(() => {
     setQrFg(readCssVar("--brand-primary", "#2563EB", cardRef.current));
@@ -193,7 +193,7 @@ export function EmployeeIdCard({ data }: { data: IdCardData }) {
         </div>
 
         <div className="bg-[var(--brand-primary-hover)] px-4 py-2 text-center">
-          <p className="text-[10px] text-white/80">WorkNest · Digital Badge</p>
+          <p className="text-[10px] text-white/80">EmpHCM · Digital Badge</p>
         </div>
       </div>
 

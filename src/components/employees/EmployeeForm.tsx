@@ -32,6 +32,7 @@ const EMPTY = {
   departmentId: "", positionId: "", joiningDate: "", confirmationDate: "",
   employmentType: "FULL_TIME", workLocation: "ON_SITE", status: "ACTIVE",
   biometricPin: "",
+  systemRole: "EMPLOYEE",
   basicSalary: "", managerId: "",
   address: "", city: "", country: "Pakistan",
   bankName: "", bankAccount: "",
@@ -228,6 +229,22 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
               onChange={(v) => set("biometricPin", v)}
               placeholder="Leave blank = use empCode"
             />
+            {employeeId ? (
+              <SelectField
+                label="System login role"
+                value={form.systemRole}
+                onChange={(v) => set("systemRole", v)}
+                options={[
+                  { value: "EMPLOYEE", label: "Employee" },
+                  { value: "HR", label: "HR (no company-wide projects)" },
+                  { value: "HR_MANAGER", label: "HR Manager" },
+                  { value: "DEPT_HEAD", label: "Dept. Head" },
+                  { value: "RECRUITER", label: "Recruiter" },
+                  { value: "FINANCE", label: "Finance" },
+                  { value: "SUPER_ADMIN", label: "Super Admin" },
+                ]}
+              />
+            ) : null}
           </div>
         )}
 

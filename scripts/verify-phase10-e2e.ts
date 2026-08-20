@@ -196,7 +196,7 @@ async function main() {
   try {
     // --- DB preflight ---
     const company = await db.company.findFirst({
-      where: { slug: "worknest-demo" },
+      where: { slug: "emphcm-demo" },
     });
     assert(!!company, "demo company seeded");
     const admin = await db.user.findUnique({ where: { email: "admin@hcm.com" } });

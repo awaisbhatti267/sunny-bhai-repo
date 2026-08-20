@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev --turbopack",
+    "dev:webpack": "next dev --webpack",
     "postinstall": "prisma generate",
     "build": "prisma generate && next build",
     "analyze": "cross-env ANALYZE=true prisma generate && cross-env ANALYZE=true next build",
@@ -12,6 +13,8 @@
     "db:seed": "npx ts-node --project tsconfig.seed.json prisma/seed.ts",
     "db:studio": "npx prisma studio",
     "db:setup-storage": "npx ts-node --project tsconfig.seed.json scripts/setup-supabase-storage.ts",
+    "db:search-indexes": "npx ts-node --project tsconfig.seed.json scripts/enable-search-indexes.ts",
+    "db:bootstrap-owner": "cross-env CONFIRM_WIPE=1 TS_NODE_TRANSPILE_ONLY=1 npx ts-node --project tsconfig.seed.json scripts/bootstrap-fresh-org.ts",
     "verify:phase5": "npx ts-node --project tsconfig.seed.json scripts/verify-phase5.ts",
     "verify:phase6": "npx ts-node --project tsconfig.seed.json scripts/verify-phase6.ts",
     "verify:phase7": "npx ts-node --project tsconfig.seed.json scripts/verify-phase7.ts",

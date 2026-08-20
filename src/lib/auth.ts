@@ -116,7 +116,7 @@ const nextAuth = NextAuth({
           ? (token.lastAvatarChecked as number)
           : 0;
       const due = Date.now() - last > JWT_REFRESH_MS;
-      const avatarDue = Date.now() - lastAvatar > 60_000;
+      const avatarDue = Date.now() - lastAvatar > 5 * 60_000;
 
       if (token.id && (due || avatarDue)) {
         try {

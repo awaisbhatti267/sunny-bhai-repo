@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { MarkAttendanceForm } from "@/components/attendance/MarkAttendanceForm";
 import { EmployeeClockCard } from "@/components/attendance/EmployeeClockCard";
+import { findTodayOrOpenAttendance } from "@/lib/attendance-today";
 import {
   requirePageTenant,
   employeeTenantWhere,
@@ -38,17 +39,7 @@ export default async function MarkAttendancePage() {
   } | null = null;
 
   if (myEmployeeId) {
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date();
-    dayEnd.setHours(23, 59, 59, 999);
-    todayRec = await db.attendance.findFirst({
-      where: {
-        employeeId: myEmployeeId,
-        date: { gte: dayStart, lte: dayEnd },
-      },
-      select: { status: true, checkIn: true, checkOut: true },
-    });
+    todayRec = await findTodayOrOpenAttendance(myEmployeeId);
   }
 
   const me = sorted.find((e) => e.id === myEmployeeId);

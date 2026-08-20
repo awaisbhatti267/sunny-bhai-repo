@@ -1,4 +1,4 @@
-# DATABASE TEST REPORT — WorkNest HCM
+# DATABASE TEST REPORT — EmpHCM
 
 **Date:** 2026-08-13T09:38:04.866Z  
 **Phase:** 1 — Database Testing  

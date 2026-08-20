@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Topbar search — submit on Enter (avoids yanking away mid-type on other pages). */
 export function TopbarSearch() {
   const [query, setQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -25,7 +26,6 @@ export function TopbarSearch() {
 
   return (
     <>
-      {/* Desktop / tablet inline */}
       <form onSubmit={handleSubmit} className="relative hidden md:block">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
         <input
@@ -38,7 +38,6 @@ export function TopbarSearch() {
         />
       </form>
 
-      {/* Mobile: icon + expandable field */}
       <div className="md:hidden flex items-center min-w-0">
         <button
           type="button"

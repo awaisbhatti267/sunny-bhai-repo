@@ -7,13 +7,18 @@ import {
   requireActionTenant,
   type ActionResult,
 } from "@/lib/action-auth";
+import { getLeaveBalance } from "@/lib/hr-rules";
 import { revalidateModule } from "@/lib/revalidate";
 import { viaEmployee } from "@/lib/tenant";
 
 export async function updateLeaveStatusAction(
   leaveId: string,
   status: "APPROVED" | "REJECTED" | "CANCELLED",
-  comments?: string
+  options?: {
+    comments?: string;
+    approvedPayImpact?: "PAID" | "UNPAID";
+    hrOverrideReason?: string;
+  }
 ): Promise<ActionResult> {
   const { tenant, error } = await requireActionTenant();
   if (error || !tenant) return { ok: false, error: error || "Unauthorized" };
@@ -21,7 +26,10 @@ export async function updateLeaveStatusAction(
   try {
     const existing = await db.leaveRequest.findFirst({
       where: { id: leaveId, ...viaEmployee(tenant.companyId) },
-      include: { employee: { select: { userId: true } } },
+      include: {
+        employee: { select: { userId: true } },
+        leaveType: { select: { isPaid: true, id: true } },
+      },
     });
     if (!existing) return { ok: false, error: "Leave request not found" };
 
@@ -37,21 +45,53 @@ export async function updateLeaveStatusAction(
         where: { id: leaveId },
         data: {
           status: "CANCELLED",
-          comments: comments || existing.comments,
+          comments: options?.comments || existing.comments,
         },
       });
     } else {
       const roleErr = requireActionRoles(tenant, APPROVER_ROLES);
       if (roleErr) return { ok: false, error: roleErr };
-      await db.leaveRequest.update({
-        where: { id: leaveId },
-        data: {
-          status,
-          comments: comments || null,
-          approvedById: tenant.userId,
-          approvedAt: new Date(),
-        },
-      });
+
+      if (status === "APPROVED") {
+        const impact =
+          options?.approvedPayImpact ??
+          (existing.leaveType.isPaid ? "PAID" : "UNPAID");
+
+        if (impact === "PAID") {
+          const bal = await getLeaveBalance({
+            employeeId: existing.employeeId,
+            leaveTypeId: existing.leaveTypeId,
+          });
+          if (bal.remaining < existing.totalDays) {
+            return {
+              ok: false,
+              error: "Insufficient balance to approve as paid leave",
+            };
+          }
+        }
+
+        await db.leaveRequest.update({
+          where: { id: leaveId },
+          data: {
+            status,
+            comments: options?.comments || null,
+            approvedById: tenant.userId,
+            approvedAt: new Date(),
+            approvedPayImpact: impact,
+            hrOverrideReason: options?.hrOverrideReason?.trim() || null,
+          },
+        });
+      } else {
+        await db.leaveRequest.update({
+          where: { id: leaveId },
+          data: {
+            status,
+            comments: options?.comments || null,
+            approvedById: tenant.userId,
+            approvedAt: new Date(),
+          },
+        });
+      }
     }
 
     revalidateModule("leave", [`/dashboard/leave`]);
@@ -83,7 +123,6 @@ export async function deleteLeaveAction(
       return { ok: false, error: "Only the requester or HR can delete" };
     }
 
-    // Employees may delete own non-approved requests; HR may delete any
     if (!isHr && existing.status === "APPROVED") {
       return {
         ok: false,

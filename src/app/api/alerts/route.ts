@@ -37,7 +37,7 @@ async function companyAlertRecipients(
           where: {
             companyId,
             isActive: true,
-            role: { in: ["SUPER_ADMIN", "HR_MANAGER", "DEPT_HEAD", "FINANCE"] },
+            role: { in: ["SUPER_ADMIN", "HR_MANAGER", "HR", "DEPT_HEAD", "FINANCE"] },
           },
           select: { email: true },
         }),
@@ -89,10 +89,10 @@ function alertsEmailHtml(
     .join("");
   return `
   <div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;color:#0f172a">
-    <h2 style="margin:0 0 8px">WorkNest Alerts</h2>
+    <h2 style="margin:0 0 8px">EmpHCM Alerts</h2>
     <p style="color:#64748b;margin:0 0 16px">${escapeHtml(companyName ?? "Your company")}</p>
     <ul style="padding-left:18px">${list}</ul>
-    <p style="color:#94a3b8;font-size:12px;margin-top:24px">This message was sent from WorkNest HCM.</p>
+    <p style="color:#94a3b8;font-size:12px;margin-top:24px">This message was sent from EmpHCM.</p>
   </div>`;
 }
 
@@ -167,7 +167,7 @@ export async function POST(req: Request) {
         const result = await sendEmail({
           to: to.length ? to : bcc.slice(0, 1),
           bcc: to.length ? bcc : bcc.slice(1),
-          subject: `[WorkNest] ${title} — ${companyName ?? "Alert"}`,
+          subject: `[EmpHCM] ${title} — ${companyName ?? "Alert"}`,
           html:
             alertsEmailHtml([{ title, message, type }], companyName) +
             venueLine,
@@ -277,7 +277,7 @@ export async function PATCH(req: Request) {
       const result = await sendEmail({
         to: to.length ? to : bcc.slice(0, 1),
         bcc: to.length ? bcc : bcc.slice(1),
-        subject: `[WorkNest] ${due.length} alert(s) — ${companyName ?? "Company"}`,
+        subject: `[EmpHCM] ${due.length} alert(s) — ${companyName ?? "Company"}`,
         html: alertsEmailHtml(due, companyName),
       });
 

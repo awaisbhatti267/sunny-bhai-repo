@@ -173,7 +173,7 @@ export function CommunityHub({
     if (mode === "people" || mode === "hr") {
       const t = window.setTimeout(
         () => void loadPeople(peopleQuery, mode === "hr"),
-        250
+        300
       );
       return () => window.clearTimeout(t);
     }

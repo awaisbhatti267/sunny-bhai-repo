@@ -265,7 +265,7 @@ export function EmployeeImportWizard() {
       {step === "map" && (
         <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
           <p className="text-sm text-slate-600">
-            File: <strong>{file?.name}</strong> · Match your columns to WorkNest
+            File: <strong>{file?.name}</strong> · Match your columns to EmpHCM
             fields. Unmapped columns are ignored.
           </p>
           {mappedRequired.length > 0 && (

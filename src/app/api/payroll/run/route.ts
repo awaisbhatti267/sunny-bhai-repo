@@ -6,9 +6,9 @@ import {
   requireTenant,
 } from "@/lib/api-auth";
 import { employeeTenantWhere } from "@/lib/tenant";
-import { calcHourlyRate, calcTax, calendarDays } from "@/lib/hr-rules";
 import { parseBody, serverError } from "@/lib/validate";
 import { payrollRunSchema } from "@/lib/validators";
+import { computeFinalPayrollForEmployee } from "@/lib/payroll-engine/final-payroll";
 
 export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();
@@ -46,73 +46,36 @@ export async function POST(req: Request) {
       });
     }
 
-    const ids = pending.map((e) => e.id);
-    const monthStart = new Date(year, month - 1, 1);
-    const monthEnd = new Date(year, month, 0, 23, 59, 59);
-
-    // Batch OT + unpaid leave (few queries instead of 2N)
-    const [otGroups, unpaidLeaves] = await Promise.all([
-      db.attendance.groupBy({
-        by: ["employeeId"],
-        where: {
-          employeeId: { in: ids },
-          date: { gte: monthStart, lte: monthEnd },
-        },
-        _sum: { overtime: true },
-      }),
-      db.leaveRequest.findMany({
-        where: {
-          employeeId: { in: ids },
-          status: "APPROVED",
-          fromDate: { lte: monthEnd },
-          toDate: { gte: monthStart },
-          leaveType: { isPaid: false },
-        },
-        select: { employeeId: true, fromDate: true, toDate: true },
-      }),
-    ]);
-
-    const otByEmp = new Map(
-      otGroups.map((g) => [g.employeeId, g._sum.overtime ?? 0])
-    );
-    const unpaidByEmp = new Map<string, number>();
-    for (const leave of unpaidLeaves) {
-      const from = leave.fromDate < monthStart ? monthStart : leave.fromDate;
-      const to = leave.toDate > monthEnd ? monthEnd : leave.toDate;
-      const days = calendarDays(from, to);
-      unpaidByEmp.set(
-        leave.employeeId,
-        (unpaidByEmp.get(leave.employeeId) || 0) + days
-      );
-    }
-
     const now = new Date();
-    const data = pending.map((emp) => {
-      const otHours = otByEmp.get(emp.id) || 0;
-      const unpaidDays = unpaidByEmp.get(emp.id) || 0;
-      const hourly = calcHourlyRate(emp.basicSalary);
-      const overtimePay = Math.round(otHours * hourly);
-      const dailyRate = emp.basicSalary / 30;
-      const deductions = Math.round(unpaidDays * dailyRate);
-      const allowances = defaultAllowances;
-      const taxable = emp.basicSalary + allowances + overtimePay - deductions;
-      const tax = calcTax(Math.max(0, taxable));
-      const netPay = Math.round(taxable - tax);
-      return {
+    const data = [];
+
+    for (const emp of pending) {
+      const result = await computeFinalPayrollForEmployee({
+        employeeId: emp.id,
+        companyId: tenant.companyId,
+        month,
+        year,
+        defaultAllowances,
+      });
+
+      if (!result) continue;
+
+      data.push({
         employeeId: emp.id,
         companyId: tenant.companyId,
         month,
         year,
         basicSalary: emp.basicSalary,
-        allowances,
-        overtime: overtimePay,
-        deductions,
-        tax,
-        netPay,
+        allowances: result.allowances,
+        overtime: result.overtimePay,
+        deductions: result.deductions,
+        tax: result.tax,
+        netPay: result.netPay,
         status: "PROCESSED",
         processedAt: now,
-      };
-    });
+        breakdownJson: JSON.stringify(result),
+      });
+    }
 
     if (data.length > 0) {
       await db.payrollRecord.createMany({ data });

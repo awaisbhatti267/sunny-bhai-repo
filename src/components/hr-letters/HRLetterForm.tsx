@@ -44,7 +44,7 @@ export function HRLetterForm({ employees, savedTemplates, company }: {
 }) {
   const router = useRouter();
   const today = new Date().toLocaleDateString("en-PK", { year: "numeric", month: "long", day: "numeric" });
-  const companyName = company?.name ?? "WorkNest";
+  const companyName = company?.name ?? "EmpHCM";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const brand: LetterCompanyBrand = {
     name: companyName,
@@ -246,7 +246,7 @@ export function HRLetterForm({ employees, savedTemplates, company }: {
           Company letterhead &amp; templates are managed in Settings.
           {brand.useCustomLetterhead && brand.letterheadHeaderUrl
             ? " Custom letterhead is active."
-            : " Using WorkNest default letterhead."}
+            : " Using EmpHCM default letterhead."}
         </span>
         <Link href="/dashboard/settings/letters" className="text-xs font-semibold text-blue-700 hover:underline">
           Open Letters settings →

@@ -42,9 +42,9 @@ async function main() {
   assertSeedAllowed();
   const db = new PrismaClient();
   const company = await db.company.findFirst({
-    where: { slug: "worknest-demo" },
+    where: { slug: "emphcm-demo" },
   });
-  if (!company) throw new Error("worknest-demo company missing — run full seed first");
+  if (!company) throw new Error("emphcm-demo company missing — run full seed first");
 
   const depts = await db.department.findMany({
     where: { companyId: company.id },

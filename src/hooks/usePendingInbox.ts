@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 
 export type PendingInboxItem = {
   key: string;
@@ -53,7 +52,6 @@ async function fetchPending(force = false): Promise<PendingPayload> {
 
 /** Shared client inbox for Topbar bell + Sidebar badges (30s TTL, deduped). */
 export function usePendingInbox() {
-  const pathname = usePathname();
   const [total, setTotal] = useState(cache?.data.total ?? 0);
   const [items, setItems] = useState<PendingInboxItem[]>(
     cache?.data.items ?? []
@@ -79,7 +77,7 @@ export function usePendingInbox() {
 
   useEffect(() => {
     void load(false);
-  }, [load, pathname]);
+  }, [load]);
 
   useEffect(() => {
     const t = window.setInterval(() => void load(false), 45_000);

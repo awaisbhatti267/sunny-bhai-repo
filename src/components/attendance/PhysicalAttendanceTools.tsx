@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Fingerprint, Loader2, Plus, Radio } from "lucide-react";
+import { Fingerprint, Loader2, Plus } from "lucide-react";
 
 type Device = {
   id: string;
@@ -17,11 +17,11 @@ type Device = {
 export function PhysicalAttendanceTools({
   devices: initialDevices,
   sampleEmpCode,
-  admsBaseUrl,
 }: {
   devices: Device[];
   sampleEmpCode: string;
-  admsBaseUrl: string;
+  /** @deprecated unused — setup instructions removed from UI */
+  admsBaseUrl?: string;
 }) {
   const router = useRouter();
   const [devices, setDevices] = useState(initialDevices);
@@ -134,37 +134,6 @@ export function PhysicalAttendanceTools({
 
         {tab === "setup" && (
           <>
-            <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs text-slate-600 space-y-1.5">
-              <p className="font-semibold text-slate-800 flex items-center gap-1.5">
-                <Radio className="w-3.5 h-3.5" />
-                When device arrives (ZKTeco ADMS)
-              </p>
-              <ol className="list-decimal pl-4 space-y-1">
-                <li>Register device below with exact Serial Number (SN).</li>
-                <li>
-                  On device: Menu → Comm → Cloud Server / ADMS → enable.
-                </li>
-                <li>
-                  Server address:{" "}
-                  <code className="bg-white px-1 rounded border">
-                    {admsBaseUrl}
-                  </code>{" "}
-                  (path uses{" "}
-                  <code className="bg-white px-1 rounded border">/iclock</code>
-                  ).
-                </li>
-                <li>
-                  Employee device User ID / PIN must equal{" "}
-                  <strong>empCode</strong> (or set biometric PIN on employee).
-                </li>
-                <li>Test punch → appears in Physical Attendance table.</li>
-              </ol>
-              <p className="text-slate-500 pt-1">
-                Web Attendance (browser clock) stays unchanged — this is Hybrid
-                Physical Attendance (gate 09:00–19:00).
-              </p>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 className="form-input text-sm"

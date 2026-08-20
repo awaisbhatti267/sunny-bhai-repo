@@ -34,8 +34,9 @@ export type TaskAssignContext = {
 
 /**
  * Resolve who the current user can assign tasks to.
- * - Admin / HR / Dept Head → company-wide
- * - Employee with Team Leader / Project Manager title → self + direct reports (managerId)
+ * - SUPER_ADMIN / HR_MANAGER / DEPT_HEAD → company-wide
+ * - New role `HR` → NOT company-wide (self / team like employee or PM by title)
+ * - Employee with Team Leader / Project Manager title → self + direct reports
  * - Other employees → self only
  */
 export async function resolveTaskAssignContext(

@@ -7,6 +7,8 @@ export type SendEmailParams = {
   html: string;
   /** Optional BCC list (privacy-friendly blast to many employees) */
   bcc?: string | string[];
+  /** Reply-To header (e.g. lead's email on contact forms) */
+  replyTo?: string | string[];
 };
 
 export type SendEmailResult = {
@@ -38,10 +40,11 @@ export async function sendEmail(
 ): Promise<SendEmailResult> {
   const to = normalizeList(params.to);
   const bcc = normalizeList(params.bcc);
+  const replyTo = normalizeList(params.replyTo);
   const from =
     process.env.EMAIL_FROM ||
     process.env.RESEND_FROM ||
-    "WorkNest <onboarding@resend.dev>";
+    "EmpHCM <onboarding@resend.dev>";
 
   if (to.length === 0 && bcc.length === 0) {
     return { ok: false, error: "No recipient emails", provider: "none" };
@@ -67,6 +70,7 @@ export async function sendEmail(
         const { data, error } = await resend.emails.send({
           from,
           to: primary,
+          replyTo: replyTo.length > 0 ? replyTo : undefined,
           subject: params.subject,
           html: params.html,
         });
@@ -88,6 +92,7 @@ export async function sendEmail(
         const { data, error } = await resend.emails.send({
           from,
           to: primary,
+          replyTo: replyTo.length > 0 ? replyTo : undefined,
           bcc: chunk,
           subject: params.subject,
           html: params.html,
@@ -119,6 +124,7 @@ export async function sendEmail(
         from,
         to: to.length > 0 ? to.join(", ") : undefined,
         bcc: bcc.length > 0 ? bcc.join(", ") : undefined,
+        replyTo: replyTo.length > 0 ? replyTo.join(", ") : undefined,
         subject: params.subject,
         html: params.html,
       });

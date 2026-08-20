@@ -223,7 +223,7 @@ export function LetterSettings({ company, templates: initial }: Props) {
               <FileText className="w-4 h-4 text-blue-600" /> Company letterhead
             </h2>
             <p className="text-sm text-slate-500 mt-0.5">
-              Import your certificate header (and optional footer). WorkNest default stays until you enable this.
+              Import your certificate header (and optional footer). EmpHCM default stays until you enable this.
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -486,7 +486,7 @@ export function LetterSettings({ company, templates: initial }: Props) {
             Updates as you type. Sample employee data is used for tags.
             {useCustom
               ? " Company letterhead is active in this preview."
-              : " Using WorkNest default letterhead until you enable company branding."}
+              : " Using EmpHCM default letterhead until you enable company branding."}
           </p>
           <div className="max-h-[70vh] overflow-y-auto rounded-xl">
             <LetterDocument
@@ -494,7 +494,7 @@ export function LetterSettings({ company, templates: initial }: Props) {
               content={previewContent}
               compact
               meta={{
-                ref: "WN-PREVIEW",
+                ref: "EH-PREVIEW",
                 issuedLabel: new Date().toLocaleDateString("en-PK"),
                 employeeLabel: "Nadia Finance · EMP-010",
                 companyName: company.name,

@@ -17,7 +17,10 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
   const co = companyTenantWhere(tenant.companyId);
 
   const [emp, departments, positions, managers] = await Promise.all([
-    db.employee.findFirst({ where: { id, ...empW } }),
+    db.employee.findFirst({
+      where: { id, ...empW },
+      include: { user: { select: { role: true } } },
+    }),
     db.department.findMany({ where: { isActive: true, ...co }, orderBy: { name: "asc" } }),
     db.position.findMany({ where: { isActive: true, ...co }, include: { department: true }, orderBy: { title: "asc" } }),
     db.employee.findMany({ where: { status: "ACTIVE", NOT: { id }, ...empW }, select: { id: true, firstName: true, lastName: true, empCode: true } }),
@@ -41,6 +44,7 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
     workLocation: emp.workLocation,
     biometricPin: emp.biometricPin ?? "",
     status: emp.status,
+    systemRole: emp.user?.role ?? "EMPLOYEE",
     basicSalary: String(emp.basicSalary),
     managerId: emp.managerId ?? "",
     address: emp.address ?? "",

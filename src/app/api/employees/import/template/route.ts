@@ -15,13 +15,13 @@ export async function GET(req: Request) {
   const format = (searchParams.get("format") || "csv").toLowerCase();
 
   if (format === "xlsx" || format === "excel") {
-    const buf = buildTemplateXlsxBuffer();
+    const buf = await buildTemplateXlsxBuffer();
     return new Response(new Uint8Array(buf), {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition":
-          'attachment; filename="worknest-employees-template.xlsx"',
+          'attachment; filename="emphcm-employees-template.xlsx"',
       },
     });
   }
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition":
-        'attachment; filename="worknest-employees-template.csv"',
+        'attachment; filename="emphcm-employees-template.csv"',
     },
   });
 }

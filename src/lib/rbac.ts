@@ -3,6 +3,8 @@
 export const ROLES = [
   "SUPER_ADMIN",
   "HR_MANAGER",
+  /** Same HR module access as HR_MANAGER, but NOT company-wide task/project visibility. */
+  "HR",
   "DEPT_HEAD",
   "EMPLOYEE",
   "RECRUITER",
@@ -22,13 +24,36 @@ export function hasAnyRole(
   return !!role && allow.includes(role);
 }
 
-/** Company admins (register/seed SUPER_ADMIN is company-scoped, not platform-wide). */
-export const HR_ROLES = ["SUPER_ADMIN", "HR_MANAGER"] as const;
-export const PAYROLL_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "FINANCE"] as const;
-export const APPROVER_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "DEPT_HEAD"] as const;
-export const RECRUIT_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "RECRUITER"] as const;
-export const ADMIN_ROLES = ["SUPER_ADMIN", "HR_MANAGER"] as const;
-/** Who can assign tasks to others / see all company tasks. */
+/**
+ * HR-capable roles (employees, settings, letters, etc.).
+ * Includes new `HR` (same as HR_MANAGER for these modules).
+ */
+export const HR_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "HR"] as const;
+export const PAYROLL_ROLES = [
+  "SUPER_ADMIN",
+  "HR_MANAGER",
+  "HR",
+  "FINANCE",
+] as const;
+export const APPROVER_ROLES = [
+  "SUPER_ADMIN",
+  "HR_MANAGER",
+  "HR",
+  "DEPT_HEAD",
+] as const;
+export const RECRUIT_ROLES = [
+  "SUPER_ADMIN",
+  "HR_MANAGER",
+  "HR",
+  "RECRUITER",
+] as const;
+export const ADMIN_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "HR"] as const;
+
+/**
+ * Who can see / assign ALL company tasks (project board).
+ * `HR_MANAGER` kept (unchanged). New role `HR` is intentionally excluded —
+ * HR staff see only own/team tasks (like a normal employee / PM by title).
+ */
 export const TASK_MANAGER_ROLES = [
   "SUPER_ADMIN",
   "HR_MANAGER",
@@ -61,7 +86,10 @@ export const NAV_ROLE_MAP: Record<string, readonly Role[]> = {
   "/dashboard/leave": ROLES,
   "/dashboard/payroll": PAYROLL_ROLES,
   "/dashboard/payroll/payslip-requests": [...HR_ROLES, "FINANCE"],
+  "/dashboard/payroll/overtime": [...HR_ROLES, "FINANCE"],
+  "/dashboard/my-earnings": ROLES,
   "/dashboard/my-payslips": ROLES,
+  "/dashboard/settings/payroll": [...HR_ROLES, "FINANCE"],
   "/dashboard/performance": [...APPROVER_ROLES, "EMPLOYEE"],
   "/dashboard/training": ROLES,
   "/dashboard/tasks": ROLES,
@@ -100,7 +128,7 @@ export const EXPORT_MODULE_ROLES: Record<string, readonly string[]> = {
   leave: APPROVER_ROLES,
   payroll: PAYROLL_ROLES,
   employees: [...HR_ROLES, "RECRUITER", "FINANCE"],
-  tasks: [...HR_ROLES, "DEPT_HEAD"],
+  tasks: [...TASK_MANAGER_ROLES],
   recruitment: RECRUIT_ROLES,
   training: HR_ROLES,
   performance: APPROVER_ROLES,
@@ -155,8 +183,17 @@ export const PAGE_ROLE_GUARDS: { prefix: string; roles: readonly string[] }[] = 
   // Regularization: all roles (employees submit; HR reviews in-page)
   { prefix: "/dashboard/attendance/regularization", roles: ROLES },
   { prefix: "/dashboard/my-payslips", roles: ROLES },
+  { prefix: "/dashboard/my-earnings", roles: ROLES },
   {
     prefix: "/dashboard/payroll/payslip-requests",
+    roles: [...HR_ROLES, "FINANCE"],
+  },
+  {
+    prefix: "/dashboard/payroll/overtime",
+    roles: [...HR_ROLES, "FINANCE"],
+  },
+  {
+    prefix: "/dashboard/settings/payroll",
     roles: [...HR_ROLES, "FINANCE"],
   },
 ];

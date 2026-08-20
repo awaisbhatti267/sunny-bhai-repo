@@ -68,7 +68,7 @@ export async function LeaveContent({
             department: { select: { name: true } },
           },
         },
-        leaveType: { select: { name: true } },
+        leaveType: { select: { name: true, isPaid: true } },
       },
       orderBy: { createdAt: "desc" },
       take: PAGE_SIZE,
@@ -225,6 +225,7 @@ export async function LeaveContent({
                   <LeaveApprovalButton
                     leaveId={leave.id}
                     status={leave.status}
+                    leaveTypeIsPaid={leave.leaveType.isPaid}
                     canApprove={canApprove}
                     canCancel={!employeeView || leave.status === "PENDING"}
                     canDelete={

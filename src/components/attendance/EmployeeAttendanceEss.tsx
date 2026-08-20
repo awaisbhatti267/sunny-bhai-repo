@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { formatDate, getStatusColor } from "@/lib/utils";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
+import { findTodayOrOpenAttendance } from "@/lib/attendance-today";
 import { EmployeeClockCard } from "./EmployeeClockCard";
 type Props = {
   employeeId: string;
@@ -18,18 +19,7 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
   dayEnd.setHours(23, 59, 59, 999);
 
   const [todayRec, monthRecords, leaveAgg, pendingRegs] = await Promise.all([
-    db.attendance.findFirst({
-      where: {
-        employeeId,
-        date: { gte: dayStart, lte: dayEnd },
-      },
-      select: {
-        status: true,
-        checkIn: true,
-        checkOut: true,
-        workHours: true,
-      },
-    }),
+    findTodayOrOpenAttendance(employeeId),
     db.attendance.findMany({
       where: {
         employeeId,

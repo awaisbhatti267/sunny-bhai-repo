@@ -100,6 +100,7 @@ export async function PUT(
       country,
       bankName,
       bankAccount,
+      systemRole,
     } = body;
 
     if (departmentId && !(await assertDeptInTenant(departmentId, tenant.companyId))) {
@@ -110,6 +111,10 @@ export async function PUT(
     }
     if (managerId && !(await assertEmployeeInTenant(managerId, tenant.companyId))) {
       return apiError("Manager not in your company", 403, "FORBIDDEN");
+    }
+
+    if (systemRole === "SUPER_ADMIN" && tenant.role !== "SUPER_ADMIN") {
+      return apiError("Only Super Admin can assign Super Admin role", 403, "FORBIDDEN");
     }
 
     const employee = await db.employee.update({
@@ -150,12 +155,17 @@ export async function PUT(
       },
     });
 
+    const userPatch: { name?: string; role?: string } = {};
     if (firstName !== undefined || lastName !== undefined) {
+      userPatch.name = `${firstName ?? employee.firstName} ${lastName ?? employee.lastName}`;
+    }
+    if (systemRole) {
+      userPatch.role = systemRole;
+    }
+    if (Object.keys(userPatch).length > 0) {
       await db.user.update({
         where: { id: employee.userId },
-        data: {
-          name: `${firstName ?? employee.firstName} ${lastName ?? employee.lastName}`,
-        },
+        data: userPatch,
       });
     }
 

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { startOfLocalDay } from "@/lib/dates";
 import {
   DEFAULT_HEARTBEAT_GRACE_SEC,
   DEFAULT_IDLE_MINUTES,
@@ -11,13 +12,44 @@ export type PresenceEndReason =
   | "CHECKOUT"
   | "MANUAL_PAUSE";
 
-function startOfLocalDay(d = new Date()) {
-  const day = new Date(d);
-  day.setHours(0, 0, 0, 0);
-  return day;
+function startOfLocalDayCompat(d = new Date()) {
+  return startOfLocalDay(d);
 }
 
+async function findOpenAttendance(employeeId: string, companyId: string) {
+  return db.attendance.findFirst({
+    where: {
+      employeeId,
+      companyId,
+      checkIn: { not: null },
+      checkOut: null,
+    },
+    orderBy: { checkIn: "desc" },
+  });
+}
+
+async function resolveActiveAttendance(
+  companyId: string,
+  employeeId: string,
+  day: Date
+) {
+  const today = await db.attendance.findUnique({
+    where: { employeeId_date: { employeeId, date: day } },
+  });
+  if (today?.checkIn && !today.checkOut) return today;
+  if (today?.checkOut) return today;
+  return findOpenAttendance(employeeId, companyId);
+}
+
+const presenceSettingsCache = new Map<
+  string,
+  { at: number; value: { graceSec: number; idleMinutes: number; workingHours: number } }
+>();
+
 async function companyPresenceSettings(companyId: string) {
+  const hit = presenceSettingsCache.get(companyId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.value;
+
   const c = await db.company.findUnique({
     where: { id: companyId },
     select: {
@@ -26,14 +58,16 @@ async function companyPresenceSettings(companyId: string) {
       workingHours: true,
     },
   });
-  return {
+  const value = {
     graceSec: c?.presenceHeartbeatGraceSec ?? DEFAULT_HEARTBEAT_GRACE_SEC,
     idleMinutes: c?.presenceIdleMinutes ?? DEFAULT_IDLE_MINUTES,
     workingHours: c?.workingHours ?? 8,
   };
+  presenceSettingsCache.set(companyId, { at: Date.now(), value });
+  return value;
 }
 
-/** Close OPEN segments whose last heartbeat is older than grace (laptop sleep/off). */
+/** Close OPEN segments whose last heartbeat is older than grace (laptop sleep/shutdown). */
 export async function finalizeStalePresenceSegments(
   companyId: string,
   employeeId: string,
@@ -96,19 +130,26 @@ export async function getTodayPresenceSummary(
 ) {
   await finalizeStalePresenceSegments(companyId, employeeId);
 
-  const day = startOfLocalDay();
-  const attendance = await db.attendance.findUnique({
-    where: { employeeId_date: { employeeId, date: day } },
-  });
+  const day = startOfLocalDayCompat();
+  const attendance = await resolveActiveAttendance(companyId, employeeId, day);
 
-  const segments = await db.attendancePresenceSegment.findMany({
-    where: {
-      companyId,
-      employeeId,
-      startedAt: { gte: day },
-    },
-    orderBy: { startedAt: "asc" },
-  });
+  const segments = attendance
+    ? await db.attendancePresenceSegment.findMany({
+        where: {
+          companyId,
+          employeeId,
+          attendanceId: attendance.id,
+        },
+        orderBy: { startedAt: "asc" },
+      })
+    : await db.attendancePresenceSegment.findMany({
+        where: {
+          companyId,
+          employeeId,
+          startedAt: { gte: day },
+        },
+        orderBy: { startedAt: "asc" },
+      });
 
   const now = new Date();
   let activeSeconds = 0;
@@ -125,13 +166,15 @@ export async function getTodayPresenceSummary(
   const open = segments.find((s) => s.status === "OPEN") ?? null;
   const checkedIn = !!(attendance?.checkIn && !attendance?.checkOut);
   const tracking = checkedIn && !!open;
+  const paused = checkedIn && !open;
+  const sessionSeconds = Math.floor(activeSeconds);
 
   let spanSeconds: number | null = null;
   if (attendance?.checkIn) {
     const end = attendance.checkOut ?? now;
     spanSeconds = Math.max(
       0,
-      (end.getTime() - attendance.checkIn.getTime()) / 1000
+      Math.floor((end.getTime() - attendance.checkIn.getTime()) / 1000)
     );
   }
 
@@ -139,10 +182,11 @@ export async function getTodayPresenceSummary(
     attendance,
     checkedIn,
     tracking,
-    paused: checkedIn && !open,
-    pauseReason: checkedIn && !open ? ("SLEEP_OR_OFFLINE" as const) : null,
-    activeSeconds: Math.floor(activeSeconds),
-    spanSeconds: spanSeconds != null ? Math.floor(spanSeconds) : null,
+    paused,
+    pauseReason: paused ? ("SLEEP_OR_OFFLINE" as const) : null,
+    sessionSeconds,
+    activeSeconds: sessionSeconds,
+    spanSeconds,
     openSegmentId: open?.id ?? null,
     lastHeartbeatAt: open?.lastHeartbeatAt?.toISOString() ?? null,
     segments: segments.map((s) => ({
@@ -156,40 +200,29 @@ export async function getTodayPresenceSummary(
   };
 }
 
-/** Start or keep an OPEN segment while employee is checked in. */
+/**
+ * Lightweight heartbeat — only stamps lastHeartbeatAt.
+ * Avoids full presence summary (many Tokyo RTT queries) so dashboard stays responsive.
+ */
 export async function heartbeatPresence(opts: {
   companyId: string;
   employeeId: string;
   idleMs?: number | null;
 }) {
-  const { companyId, employeeId, idleMs } = opts;
-  await finalizeStalePresenceSegments(companyId, employeeId);
-
-  const day = startOfLocalDay();
-  const attendance = await db.attendance.findUnique({
-    where: { employeeId_date: { employeeId, date: day } },
-  });
+  const { companyId, employeeId } = opts;
+  const day = startOfLocalDayCompat();
+  const attendance = await resolveActiveAttendance(companyId, employeeId, day);
 
   if (!attendance?.checkIn || attendance.checkOut) {
     return {
       ok: false as const,
       error: "Not checked in",
-      summary: await getTodayPresenceSummary(companyId, employeeId),
-    };
-  }
-
-  const { idleMinutes } = await companyPresenceSettings(companyId);
-  const idleLimitMs = idleMinutes * 60 * 1000;
-  if (idleMs != null && idleMs >= idleLimitMs) {
-    await pausePresence({
-      companyId,
-      employeeId,
-      reason: "IDLE",
-    });
-    return {
-      ok: true as const,
-      paused: true as const,
-      summary: await getTodayPresenceSummary(companyId, employeeId),
+      sessionSeconds: 0,
+      activeSeconds: 0,
+      spanSeconds: null as number | null,
+      tracking: false,
+      paused: false,
+      openSegmentId: null as string | null,
     };
   }
 
@@ -197,10 +230,16 @@ export async function heartbeatPresence(opts: {
   let open = await db.attendancePresenceSegment.findFirst({
     where: { companyId, employeeId, status: "OPEN" },
     orderBy: { startedAt: "desc" },
+    select: {
+      id: true,
+      startedAt: true,
+      lastHeartbeatAt: true,
+      attendanceId: true,
+    },
   });
 
   if (open) {
-    open = await db.attendancePresenceSegment.update({
+    await db.attendancePresenceSegment.update({
       where: { id: open.id },
       data: { lastHeartbeatAt: now },
     });
@@ -214,14 +253,67 @@ export async function heartbeatPresence(opts: {
         lastHeartbeatAt: now,
         status: "OPEN",
       },
+      select: {
+        id: true,
+        startedAt: true,
+        lastHeartbeatAt: true,
+        attendanceId: true,
+      },
     });
   }
 
+  // Closed segments once + current open — cheaper than full getTodayPresenceSummary
+  const closed = await db.attendancePresenceSegment.findMany({
+    where: {
+      companyId,
+      employeeId,
+      attendanceId: attendance.id,
+      status: "CLOSED",
+    },
+    select: { startedAt: true, endedAt: true, lastHeartbeatAt: true },
+  });
+
+  let activeSeconds = 0;
+  for (const s of closed) {
+    activeSeconds += segmentSeconds(
+      s.startedAt,
+      s.endedAt,
+      s.lastHeartbeatAt,
+      now,
+      false
+    );
+  }
+  activeSeconds += segmentSeconds(
+    open.startedAt,
+    null,
+    now,
+    now,
+    true
+  );
+
+  const sessionSeconds = Math.floor(activeSeconds);
+  const spanSeconds = Math.max(
+    0,
+    Math.floor((now.getTime() - attendance.checkIn.getTime()) / 1000)
+  );
+
   return {
     ok: true as const,
-    paused: false as const,
+    paused: false,
     openSegmentId: open.id,
-    summary: await getTodayPresenceSummary(companyId, employeeId),
+    sessionSeconds,
+    activeSeconds: sessionSeconds,
+    spanSeconds,
+    tracking: true,
+    summary: {
+      sessionSeconds,
+      activeSeconds: sessionSeconds,
+      spanSeconds,
+      tracking: true,
+      paused: false,
+      pauseReason: null,
+      segments: [] as [],
+    },
   };
 }
 
@@ -231,6 +323,21 @@ export async function pausePresence(opts: {
   reason: PresenceEndReason;
 }) {
   const { companyId, employeeId, reason } = opts;
+
+  const day = startOfLocalDayCompat();
+  const attendance = await db.attendance.findUnique({
+    where: { employeeId_date: { employeeId, date: day } },
+    select: { checkIn: true, checkOut: true },
+  });
+
+  if (
+    attendance?.checkIn &&
+    !attendance.checkOut &&
+    (reason === "TAB_CLOSE" || reason === "IDLE")
+  ) {
+    return 0;
+  }
+
   const now = new Date();
   const open = await db.attendancePresenceSegment.findMany({
     where: { companyId, employeeId, status: "OPEN" },
@@ -293,7 +400,7 @@ export async function finalizePresenceOnCheckOut(opts: {
     reason: "CHECKOUT",
   });
 
-  const day = startOfLocalDay(opts.checkIn);
+  const day = startOfLocalDayCompat(opts.checkIn);
   const segments = await db.attendancePresenceSegment.findMany({
     where: {
       companyId: opts.companyId,

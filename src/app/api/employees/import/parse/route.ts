@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     }
 
     const bytes = Buffer.from(await file.arrayBuffer());
-    const sheet = parseSpreadsheetBuffer(bytes, name);
+    const sheet = await parseSpreadsheetBuffer(bytes, name);
     if (!sheet.headers.length) {
       return apiError("No header row found", 400, "VALIDATION");
     }

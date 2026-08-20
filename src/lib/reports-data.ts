@@ -148,7 +148,7 @@ async function loadReportsRaw(
   };
 }
 
-/** Cache report aggregates ~60s per company + date range. */
+/** Cache report aggregates ~2 min per company + date range (heavy 18-query page). */
 export function getCachedReports(
   companyId: string,
   from?: string,
@@ -158,7 +158,7 @@ export function getCachedReports(
   const toKey = to ?? "";
   return unstable_cache(
     () => loadReportsRaw(companyId, from ?? null, to ?? null),
-    ["reports", companyId, fromKey, toKey],
-    { revalidate: 60, tags: ["reports"] }
+    ["reports-v2", companyId, fromKey, toKey],
+    { revalidate: 120, tags: ["reports"] }
   )();
 }

@@ -13,7 +13,7 @@ export async function GET() {
     await db.$queryRaw`SELECT 1`;
     return NextResponse.json({
       ok: true,
-      service: "worknest-hcm",
+      service: "emphcm",
       db: "up",
       email: "mocked",
       latencyMs: Date.now() - started,
@@ -24,7 +24,7 @@ export async function GET() {
     return NextResponse.json(
       {
         ok: false,
-        service: "worknest-hcm",
+        service: "emphcm",
         db: "down",
         email: "mocked",
         latencyMs: Date.now() - started,

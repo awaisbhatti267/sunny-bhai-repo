@@ -19,12 +19,12 @@ async function main() {
   console.log("Seeding database...");
 
   const company = await prisma.company.upsert({
-    where: { slug: "worknest-demo" },
+    where: { slug: "emphcm-demo" },
     update: {},
     create: {
-      name: "WorkNest Demo",
-      slug: "worknest-demo",
-      email: "info@worknest.com",
+      name: "EmpHCM Demo",
+      slug: "emphcm-demo",
+      email: "info@emphcm.com",
       industry: "Technology",
       size: "50-200",
       country: "Pakistan",
@@ -33,6 +33,42 @@ async function main() {
       workingHours: 8,
       timezone: "Asia/Karachi",
       plan: "TRIAL",
+    },
+  });
+
+  const existingSchedule = await prisma.workSchedule.findFirst({
+    where: { companyId: company.id, isDefault: true },
+  });
+  if (!existingSchedule) {
+    await prisma.workSchedule.create({
+      data: {
+        companyId: company.id,
+        name: "Default",
+        startTime: "09:30",
+        endTime: "17:00",
+        breakMinutes: 50,
+        workingDays: "[1,2,3,4,5]",
+        isDefault: true,
+      },
+    });
+  }
+  await prisma.overtimeSettings.upsert({
+    where: { companyId: company.id },
+    update: {},
+    create: {
+      companyId: company.id,
+      method: "FIXED_HOURLY",
+      fixedHourlyRate: 300,
+    },
+  });
+  await prisma.taxSettings.upsert({
+    where: { companyId: company.id },
+    update: {},
+    create: {
+      companyId: company.id,
+      taxYear: new Date().getFullYear(),
+      bracketsJson:
+        '[{"limit":600000,"rate":0},{"limit":1200000,"rate":0.05},{"limit":2200000,"rate":0.15},{"limit":3200000,"rate":0.25},{"limit":4100000,"rate":0.3},{"limit":null,"rate":0.35}]',
     },
   });
 

@@ -36,8 +36,8 @@ export default async function HRLetterDetailPage({ params }: { params: Promise<{
 
   if (!letter) notFound();
 
-  const companyName = company?.name ?? "WorkNest";
-  const ref = `WN-${letter.type.slice(0, 3)}-${id.slice(-6).toUpperCase()}`;
+  const companyName = company?.name ?? "EmpHCM";
+  const ref = `EH-${letter.type.slice(0, 3)}-${id.slice(-6).toUpperCase()}`;
 
   return (
     <div className="max-w-3xl space-y-4 print:max-w-none print:space-y-0">

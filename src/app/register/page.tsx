@@ -1,13 +1,6 @@
-import dynamic from "next/dynamic";
+import { redirect } from "next/navigation";
 
-const RegisterClient = dynamic(() => import("@/components/auth/RegisterClient"), {
-  loading: () => (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
-      Loading…
-    </div>
-  ),
-});
-
+/** Public self-registration is disabled — only SUPER_ADMIN invites users. */
 export default function RegisterPage() {
-  return <RegisterClient />;
+  redirect("/login");
 }

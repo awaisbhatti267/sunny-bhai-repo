@@ -140,7 +140,7 @@ export function SidebarClient({
             <p className="font-bold text-sm text-white leading-tight truncate">
               {companyName}
             </p>
-            <p className="text-[10px] text-slate-500 font-medium">HR Management</p>
+            <p className="text-[10px] text-slate-500 font-medium">Workforce and Project Management</p>
           </div>
           <button
             type="button"
@@ -175,6 +175,7 @@ export function SidebarClient({
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch={true}
                       onClick={closeMobile}
                       title={
                         collapsed
@@ -262,7 +263,7 @@ export function SidebarClient({
           )}
         >
           <p className="text-[10px] text-slate-600 text-center truncate">
-            {companyName} · Powered by WorkNest
+            {companyName} · Powered by EmpHCM
           </p>
         </div>
       </aside>

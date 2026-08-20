@@ -1,4 +1,4 @@
-# Responsive Final Report — WorkNest HCM
+# Responsive Final Report — EmpHCM
 
 **Date:** 2026-08-13  
 **Scope:** Frontend responsiveness only (brand/colors/APIs/DB/RBAC unchanged)  

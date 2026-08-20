@@ -1,4 +1,4 @@
-# FINAL QA REPORT — WorkNest HCM
+# FINAL QA REPORT — EmpHCM
 
 **Date:** 2026-08-13  
 **Audit type:** Complete testing audit (phased execution)  
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-WorkNest HCM was audited across **database, functional/API, auth/RBAC/security, UI/E2E, performance, error handling, and regression**.
+EmpHCM was audited across **database, functional/API, auth/RBAC/security, UI/E2E, performance, error handling, and regression**.
 
 | Phase | Report | Tests | Pass | Fail | Blocked/Skip | Status |
 |-------|--------|------:|-----:|-----:|-------------:|--------|

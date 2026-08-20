@@ -77,9 +77,9 @@ async function main() {
       data: {
         companyId: company.id,
         type: "CUSTOM",
-        title: "WorkNest email test",
+        title: "EmpHCM email test",
         message:
-          "This is a test alert from WorkNest HCM. If you received this, email delivery works.",
+          "This is a test alert from EmpHCM. If you received this, email delivery works.",
         targetRole: "ALL",
         scheduledAt: new Date(Date.now() - 60_000),
         isSent: false,
@@ -93,9 +93,9 @@ async function main() {
 
     const result = await sendEmail({
       to: testTo,
-      subject: `[WorkNest] Test alert — ${company.name}`,
+      subject: `[EmpHCM] Test alert — ${company.name}`,
       html: `<div style="font-family:system-ui,sans-serif">
-        <h2>WorkNest email test</h2>
+        <h2>EmpHCM email test</h2>
         <p>${alert.message}</p>
         <p style="color:#64748b;font-size:12px">Alert id: ${alert.id}</p>
       </div>`,

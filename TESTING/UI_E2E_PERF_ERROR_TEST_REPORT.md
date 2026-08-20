@@ -1,4 +1,4 @@
-# UI / E2E / PERFORMANCE / ERROR / REGRESSION REPORT — WorkNest HCM
+# UI / E2E / PERFORMANCE / ERROR / REGRESSION REPORT — EmpHCM
 
 **Date:** 2026-08-13T10:53:04.899Z  
 **Phase:** 4 — UI, E2E, Performance, Error Handling, Regression  

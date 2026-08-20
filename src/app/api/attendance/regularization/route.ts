@@ -41,7 +41,7 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const status = url.searchParams.get("status") || undefined;
-  const isHr = ["SUPER_ADMIN", "HR_MANAGER", "DEPT_HEAD"].includes(tenant.role);
+  const isHr = ["SUPER_ADMIN", "HR_MANAGER", "HR", "DEPT_HEAD"].includes(tenant.role);
 
   try {
     const me = await db.employee.findFirst({

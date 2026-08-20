@@ -500,7 +500,7 @@ async function main() {
     where: { email: "ahmed@hcm.com", status: "ACTIVE" },
   });
   const company = await db.company.findFirst({
-    where: { slug: "worknest-demo" },
+    where: { slug: "emphcm-demo" },
   });
   const leaveType = await db.leaveType.findFirst({
     where: { companyId: company?.id ?? undefined, isActive: true },
@@ -1246,7 +1246,7 @@ ${(f.steps || ["See test id"]).map((s, n) => `${n + 1}. ${s}`).join("\n")}
 `;
   });
 
-  const md = `# FUNCTIONAL & API TEST REPORT — WorkNest HCM
+  const md = `# FUNCTIONAL & API TEST REPORT — EmpHCM
 
 **Date:** ${new Date().toISOString()}  
 **Phase:** 2 — Functional and API Testing  

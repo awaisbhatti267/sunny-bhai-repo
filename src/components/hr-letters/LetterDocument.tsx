@@ -31,9 +31,9 @@ type Props = {
   compact?: boolean;
 };
 
-/** Shared letter chrome — WorkNest default OR company-imported letterhead. */
+/** Shared letter chrome — EmpHCM default OR company-imported letterhead. */
 export function LetterDocument({ company, content, meta, compact }: Props) {
-  const companyName = company.name || "WorkNest";
+  const companyName = company.name || "EmpHCM";
   const useCustom =
     !!company.useCustomLetterhead && !!company.letterheadHeaderUrl;
   const showSignatures = meta?.showSignatures !== false;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Clock, LogIn, LogOut, PauseCircle, PlayCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { PRESENCE_HEARTBEAT_INTERVAL_MS } from "@/lib/attendance-presence-constants";
+import { todayLocalKey, toLocalDateKey } from "@/lib/dates";
 
 type Props = {
   employeeId: string;
@@ -38,45 +39,50 @@ export function EmployeeClockCard({
   const [checkIn, setCheckIn] = useState(initialCheckIn);
   const [checkOut, setCheckOut] = useState(initialCheckOut);
   const [status, setStatus] = useState(todayStatus);
-  const [activeSeconds, setActiveSeconds] = useState(0);
-  const [spanSeconds, setSpanSeconds] = useState(0);
+  const [sessionSeconds, setSessionSeconds] = useState(0);
   const [tracking, setTracking] = useState(false);
   const [paused, setPaused] = useState(false);
-  const lastActivityAt = useRef(Date.now());
-  const activeBaseRef = useRef({ seconds: 0, at: Date.now(), tracking: false });
-  const today = new Date().toISOString().split("T")[0];
+  const checkInRef = useRef(initialCheckIn);
+  const sessionBaseRef = useRef(0);
+  const sessionBaseAtRef = useRef(0);
+  const sessionDateRef = useRef(todayLocalKey());
+  const today = todayLocalKey();
 
   const applyPresence = useCallback(
     (data: {
+      sessionSeconds?: number;
       activeSeconds?: number;
       spanSeconds?: number | null;
       tracking?: boolean;
       paused?: boolean;
-      pausedState?: boolean;
       attendance?: {
+        date?: string | Date;
         checkIn?: string | null;
         checkOut?: string | null;
         status?: string;
       } | null;
     }) => {
-      const isTracking = !!data.tracking;
-      const isPaused = !!(data.paused ?? data.pausedState);
-      const secs = data.activeSeconds ?? 0;
-      setActiveSeconds(secs);
-      setSpanSeconds(data.spanSeconds ?? 0);
-      setTracking(isTracking);
-      setPaused(isPaused);
-      activeBaseRef.current = {
-        seconds: secs,
-        at: Date.now(),
-        tracking: isTracking,
-      };
+      const secs =
+        data.sessionSeconds ??
+        data.activeSeconds ??
+        0;
+      setSessionSeconds(secs);
+      sessionBaseRef.current = secs;
+      sessionBaseAtRef.current = Date.now();
+      if (typeof data.tracking === "boolean") setTracking(data.tracking);
+      if (typeof data.paused === "boolean") setPaused(data.paused);
+      if (data.attendance?.date) {
+        sessionDateRef.current = toLocalDateKey(data.attendance.date);
+      } else if (data.attendance?.checkIn) {
+        sessionDateRef.current = toLocalDateKey(data.attendance.checkIn);
+      }
       if (data.attendance?.checkIn) {
-        setCheckIn(
+        const ci =
           typeof data.attendance.checkIn === "string"
             ? data.attendance.checkIn
-            : new Date(data.attendance.checkIn).toISOString()
-        );
+            : new Date(data.attendance.checkIn).toISOString();
+        setCheckIn(ci);
+        checkInRef.current = ci;
       }
       if (data.attendance?.checkOut) {
         setCheckOut(
@@ -92,11 +98,12 @@ export function EmployeeClockCard({
 
   const loadPresence = useCallback(async () => {
     const res = await apiFetch<{
+      sessionSeconds?: number;
       activeSeconds?: number;
-      spanSeconds?: number | null;
       tracking?: boolean;
       paused?: boolean;
       attendance?: {
+        date?: string | Date;
         checkIn?: string | null;
         checkOut?: string | null;
         status?: string;
@@ -106,27 +113,46 @@ export function EmployeeClockCard({
     applyPresence(res.data);
   }, [applyPresence]);
 
+  const heartbeatInflight = useRef(false);
+
   const sendHeartbeat = useCallback(async () => {
-    if (!checkIn || checkOut) return;
-    const idleMs = Date.now() - lastActivityAt.current;
-    const res = await apiFetch<{
-      activeSeconds?: number;
-      spanSeconds?: number | null;
-      tracking?: boolean;
-      paused?: boolean;
-      pausedState?: boolean;
-    }>("/api/attendance/presence/heartbeat", {
-      method: "POST",
-      body: JSON.stringify({ idleMs }),
-    });
-    if (!res.ok || !res.data) return;
-    applyPresence(res.data);
-  }, [applyPresence, checkIn, checkOut]);
+    if (!checkInRef.current || checkOut) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      return;
+    }
+    if (heartbeatInflight.current) return;
+    heartbeatInflight.current = true;
+    try {
+      const res = await apiFetch<{
+        sessionSeconds?: number;
+        activeSeconds?: number;
+        tracking?: boolean;
+        pausedState?: boolean;
+        paused?: boolean;
+      }>("/api/attendance/presence/heartbeat", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (!res.ok || !res.data) return;
+      applyPresence({
+        sessionSeconds: res.data.sessionSeconds ?? res.data.activeSeconds,
+        tracking: res.data.tracking,
+        paused: res.data.pausedState ?? res.data.paused,
+      });
+    } finally {
+      heartbeatInflight.current = false;
+    }
+  }, [checkOut, applyPresence]);
 
   useEffect(() => {
-    setCheckIn(initialCheckIn);
-    setCheckOut(initialCheckOut);
-    setStatus(todayStatus);
+    if (initialCheckIn) {
+      setCheckIn(initialCheckIn);
+      checkInRef.current = initialCheckIn;
+    }
+    if (initialCheckOut) {
+      setCheckOut(initialCheckOut);
+    }
+    if (todayStatus) setStatus(todayStatus);
   }, [initialCheckIn, initialCheckOut, todayStatus]);
 
   useEffect(() => {
@@ -134,67 +160,38 @@ export function EmployeeClockCard({
   }, [loadPresence]);
 
   useEffect(() => {
-    const mark = () => {
-      lastActivityAt.current = Date.now();
-    };
-    const events = ["mousemove", "keydown", "click", "scroll", "touchstart"] as const;
-    for (const e of events) window.addEventListener(e, mark, { passive: true });
-    return () => {
-      for (const e of events) window.removeEventListener(e, mark);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!checkIn || checkOut) return;
 
     void sendHeartbeat();
-    const id = window.setInterval(
+    const hbId = window.setInterval(
       () => void sendHeartbeat(),
       PRESENCE_HEARTBEAT_INTERVAL_MS
     );
 
     const onVis = () => {
       if (document.visibilityState === "visible") {
-        lastActivityAt.current = Date.now();
-        void sendHeartbeat();
         void loadPresence();
+        void sendHeartbeat();
       }
     };
     document.addEventListener("visibilitychange", onVis);
 
-    const onHide = () => {
-      const body = JSON.stringify({ reason: "TAB_CLOSE" });
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(
-          "/api/attendance/presence/pause",
-          new Blob([body], { type: "application/json" })
-        );
-      }
-    };
-    window.addEventListener("pagehide", onHide);
-
     return () => {
-      window.clearInterval(id);
+      window.clearInterval(hbId);
       document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("pagehide", onHide);
     };
   }, [checkIn, checkOut, sendHeartbeat, loadPresence]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      const base = activeBaseRef.current;
-      if (base.tracking) {
-        const extra = (Date.now() - base.at) / 1000;
-        setActiveSeconds(base.seconds + extra);
-      }
-      if (checkIn && !checkOut) {
-        setSpanSeconds(
-          Math.max(0, (Date.now() - new Date(checkIn).getTime()) / 1000)
-        );
-      }
+      if (!checkInRef.current || checkOut || !tracking) return;
+      const elapsed = Math.floor(
+        (Date.now() - sessionBaseAtRef.current) / 1000
+      );
+      setSessionSeconds(sessionBaseRef.current + elapsed);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [checkIn, checkOut]);
+  }, [checkIn, checkOut, tracking]);
 
   const clock = async (mode: "in" | "out") => {
     setLoading(true);
@@ -210,7 +207,7 @@ export function EmployeeClockCard({
           }
         : {
             employeeId,
-            date: today,
+            date: sessionDateRef.current,
             checkIn: checkIn
               ? new Date(checkIn).toTimeString().slice(0, 5)
               : time,
@@ -228,15 +225,19 @@ export function EmployeeClockCard({
       return;
     }
     if (mode === "in") {
-      setCheckIn(new Date().toISOString());
+      const ci = new Date().toISOString();
+      setCheckIn(ci);
+      checkInRef.current = ci;
       setCheckOut(null);
-      await sendHeartbeat();
-      await loadPresence();
+      setSessionSeconds(0);
+      setTracking(true);
+      setPaused(false);
+      sessionBaseRef.current = 0;
+      sessionBaseAtRef.current = Date.now();
     } else {
       setCheckOut(new Date().toISOString());
-      setTracking(false);
-      await loadPresence();
     }
+    await loadPresence();
     router.refresh();
   };
 
@@ -248,6 +249,9 @@ export function EmployeeClockCard({
       : status === "LATE"
         ? "bg-amber-100 text-amber-800"
         : "bg-rose-100 text-rose-800";
+
+  const isSessionRunning = !!checkIn && !checkOut;
+  const isPaused = isSessionRunning && paused && !tracking;
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 via-blue-900 to-blue-700 text-white p-6 shadow-lg">
@@ -279,24 +283,27 @@ export function EmployeeClockCard({
           <div className="rounded-xl bg-white/10 border border-white/10 px-4 py-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] text-blue-200 uppercase tracking-wide font-semibold">
-                Active work time
+                Work session
               </p>
-              {tracking ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-200">
-                  <PlayCircle className="w-3.5 h-3.5" /> Tracking
-                </span>
-              ) : paused || (checkIn && !checkOut) ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-200">
-                  <PauseCircle className="w-3.5 h-3.5" /> Paused (PC / tab away)
-                </span>
+              {isSessionRunning ? (
+                isPaused ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-200">
+                    <PauseCircle className="w-3.5 h-3.5" /> Paused
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-200">
+                    <PlayCircle className="w-3.5 h-3.5" /> Running
+                  </span>
+                )
               ) : null}
             </div>
             <p className="text-3xl font-bold tabular-nums tracking-tight">
-              {formatDuration(activeSeconds)}
+              {formatDuration(sessionSeconds)}
             </p>
             <p className="text-[11px] text-blue-100/90">
-              Clock span {formatDuration(spanSeconds)} · only active time counts
-              for work hours (pauses when laptop sleeps, closes, or goes idle)
+              {isPaused
+                ? "Time paused — laptop was off or asleep. Open this page to resume."
+                : "Time counts while you work — continues in VS Code, other tabs, or apps. Pauses only when laptop sleeps or shuts down."}
             </p>
           </div>
         )}

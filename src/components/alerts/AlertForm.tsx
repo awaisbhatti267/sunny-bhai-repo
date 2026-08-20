@@ -286,6 +286,7 @@ export function AlertForm({
               >
                 {[
                   ["EMPLOYEE", "Employees"],
+                  ["HR", "HR"],
                   ["HR_MANAGER", "HR Manager"],
                   ["DEPT_HEAD", "Dept. Head"],
                   ["FINANCE", "Finance"],

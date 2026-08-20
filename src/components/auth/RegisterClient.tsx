@@ -177,7 +177,7 @@ export default function RegisterClient() {
               <Zap className="w-5 h-5 text-white" />
             </div>
             <div>
-              <span className="text-white text-xl font-extrabold tracking-tight">WorkNest</span>
+              <span className="text-white text-xl font-extrabold tracking-tight">EmpHCM</span>
               <span className="ml-2 text-xs font-semibold text-blue-300 bg-blue-500/20 px-2 py-0.5 rounded-full">HCM</span>
             </div>
           </div>
@@ -189,7 +189,7 @@ export default function RegisterClient() {
             </span>
           </h2>
           <p className="text-slate-400 text-sm leading-relaxed mb-8 max-w-xs">
-            Create your workspace and get instant access to all 15+ HR modules — fully configured for your team.
+            Create your workspace and get instant access to 15+ operations modules including attendance, payroll, and project workflows.
           </p>
         </div>
 
@@ -233,7 +233,7 @@ export default function RegisterClient() {
             <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
               <Zap className="w-4 h-4 text-white" />
             </div>
-            <span className="text-xl font-extrabold text-slate-900">WorkNest</span>
+            <span className="text-xl font-extrabold text-slate-900">EmpHCM</span>
           </div>
 
           {/* Step indicator */}

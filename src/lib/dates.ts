@@ -11,3 +11,23 @@ export function toLocalDateKey(d: Date | string | number = new Date()): string {
 export function todayLocalKey(): string {
   return toLocalDateKey(new Date());
 }
+
+/** Parse YYYY-MM-DD as local midnight (never UTC). */
+export function parseLocalDateKey(key: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key.trim());
+  if (!match) {
+    const d = new Date(key);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const day = Number(match[3]);
+  return new Date(y, m - 1, day, 0, 0, 0, 0);
+}
+
+export function startOfLocalDay(d = new Date()): Date {
+  const day = new Date(d);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}

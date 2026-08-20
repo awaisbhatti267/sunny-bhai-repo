@@ -28,6 +28,7 @@ export async function GET() {
       tracking: summary.tracking,
       paused: summary.paused,
       pauseReason: summary.pauseReason,
+      sessionSeconds: summary.sessionSeconds,
       activeSeconds: summary.activeSeconds,
       spanSeconds: summary.spanSeconds,
       openSegmentId: summary.openSegmentId,
@@ -36,6 +37,7 @@ export async function GET() {
       attendance: summary.attendance
         ? {
             id: summary.attendance.id,
+            date: summary.attendance.date,
             checkIn: summary.attendance.checkIn,
             checkOut: summary.attendance.checkOut,
             status: summary.attendance.status,
