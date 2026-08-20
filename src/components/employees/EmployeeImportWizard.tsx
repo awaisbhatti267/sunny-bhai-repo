@@ -13,7 +13,6 @@ import {
 import {
   IMPORT_BATCH_SIZE,
   IMPORT_FIELDS,
-  REQUIRED_FIELDS,
   type ImportField,
   type ValidatedImportRow,
 } from "@/lib/employee-import";
@@ -43,11 +42,15 @@ export function EmployeeImportWizard() {
       temporaryPassword: string;
     }[];
     managersLinked: number;
+    mediaWarnings: { row: number; email?: string; detail: string }[];
   } | null>(null);
+
+  /** Must be mapped in the UI. Dept/position auto-default on the server if missing. */
+  const MAP_REQUIRED: ImportField[] = ["email", "firstName", "lastName"];
 
   const mappedRequired = useMemo(() => {
     const values = new Set(Object.values(columnMap).filter(Boolean));
-    return REQUIRED_FIELDS.filter((f) => !values.has(f));
+    return MAP_REQUIRED.filter((f) => !values.has(f));
   }, [columnMap]);
 
   async function parseFile(f: File, map?: Record<string, ImportField | "">) {
@@ -61,8 +64,13 @@ export function EmployeeImportWizard() {
         method: "POST",
         body: fd,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Parse failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          typeof data.error === "string" ? data.error : "Parse failed"
+        );
+        return null;
+      }
       setHeaders(data.headers || []);
       setColumnMap(data.columnMap || {});
       setRows(data.rows || []);
@@ -72,6 +80,9 @@ export function EmployeeImportWizard() {
         columnMap: Record<string, ImportField | "">;
         okCount: number;
       };
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Parse failed");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -114,6 +125,8 @@ export function EmployeeImportWizard() {
       temporaryPassword: string;
     }[] = [];
     const managerLinks: { empCode: string; managerEmpCode: string }[] = [];
+    const mediaWarnings: { row: number; email?: string; detail: string }[] =
+      [];
     let empCodeStart: number | undefined;
 
     try {
@@ -137,6 +150,8 @@ export function EmployeeImportWizard() {
           createdLogins.push(...data.createdLogins);
         if (Array.isArray(data.managerLinksPending))
           managerLinks.push(...data.managerLinksPending);
+        if (Array.isArray(data.mediaWarnings))
+          mediaWarnings.push(...data.mediaWarnings);
         empCodeStart = data.nextEmpCodeStart;
         setProgress({
           done: Math.min(i + chunk.length, valid.length),
@@ -166,6 +181,7 @@ export function EmployeeImportWizard() {
         errors,
         createdLogins,
         managersLinked,
+        mediaWarnings,
       });
       setStep("done");
     } catch (e) {
@@ -187,6 +203,10 @@ export function EmployeeImportWizard() {
       ...result.errors.map(
         (e) =>
           `error,${e.row},${csvEscape(e.email || "")},,${csvEscape(e.error)}`
+      ),
+      ...(result.mediaWarnings || []).map(
+        (w) =>
+          `media,${w.row},${csvEscape(w.email || "")},,${csvEscape(w.detail)}`
       ),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv" });
@@ -245,7 +265,8 @@ export function EmployeeImportWizard() {
               Drop CSV / XLSX or click to browse
             </span>
             <span className="text-xs text-slate-500">
-              Required: email, firstName, lastName, department, position
+              Required columns: email, first name, last name (department /
+              position optional — default to General / Employee)
             </span>
             <input
               type="file"
@@ -265,8 +286,10 @@ export function EmployeeImportWizard() {
       {step === "map" && (
         <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
           <p className="text-sm text-slate-600">
-            File: <strong>{file?.name}</strong> · Match your columns to EmpHCM
-            fields. Unmapped columns are ignored.
+            File: <strong>{file?.name}</strong> · Match Excel columns to EmpHCM
+            fields. <strong>— ignore —</strong> = that column is skipped (not
+            saved). Extra form fields (photos, confirmations, blank columns) stay
+            ignored. Missing department / position → General / Employee.
           </p>
           {mappedRequired.length > 0 && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -296,7 +319,7 @@ export function EmployeeImportWizard() {
                   {IMPORT_FIELDS.map((f) => (
                     <option key={f} value={f}>
                       {f}
-                      {REQUIRED_FIELDS.includes(f) ? " *" : ""}
+                      {MAP_REQUIRED.includes(f) ? " *" : ""}
                     </option>
                   ))}
                 </select>
@@ -341,6 +364,7 @@ export function EmployeeImportWizard() {
                   <th className="text-left px-3 py-2">Row</th>
                   <th className="text-left px-3 py-2">Status</th>
                   <th className="text-left px-3 py-2">Email</th>
+                  <th className="text-left px-3 py-2">Photos</th>
                   <th className="text-left px-3 py-2">Notes</th>
                 </tr>
               </thead>
@@ -358,6 +382,17 @@ export function EmployeeImportWizard() {
                     <td className="px-3 py-1.5 truncate max-w-[160px]">
                       {r.data?.email || "—"}
                     </td>
+                    <td className="px-3 py-1.5 text-slate-600">
+                      {r.data
+                        ? [
+                            r.data.avatarUrl ? "DP" : null,
+                            r.data.cnicFrontUrl ? "CNIC-F" : null,
+                            r.data.cnicBackUrl ? "CNIC-B" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" ") || "—"
+                        : "—"}
+                    </td>
                     <td className="px-3 py-1.5 text-slate-500">
                       {[...r.errors, ...(r.warnings || [])].join("; ") || "—"}
                     </td>
@@ -367,9 +402,9 @@ export function EmployeeImportWizard() {
             </table>
           </div>
           <p className="text-xs text-slate-500">
-            Each new login gets a unique temporary password (shown after import
-            in the results table). Error rows are skipped; valid rows still
-            import.
+            Photos/CNIC Drive links download during import (Anyone-with-link).
+            Missing department / position / salary use defaults (General /
+            Employee / 0). Error rows are skipped; valid rows still import.
           </p>
           <div className="flex gap-2 justify-end">
             <button
@@ -397,6 +432,9 @@ export function EmployeeImportWizard() {
           <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto" />
           <p className="text-sm font-semibold text-slate-800">
             Importing {progress.done} / {progress.total}…
+            <span className="block text-xs font-normal text-slate-500 mt-1">
+              Creating profiles and downloading Drive photos…
+            </span>
           </p>
           <div className="h-2 bg-slate-100 rounded-full overflow-hidden max-w-sm mx-auto">
             <div
@@ -429,7 +467,23 @@ export function EmployeeImportWizard() {
             <li>
               Managers linked: <strong>{result.managersLinked}</strong>
             </li>
+            {result.mediaWarnings.length > 0 && (
+              <li className="text-amber-700">
+                Photo warnings: <strong>{result.mediaWarnings.length}</strong>{" "}
+                (employee still created; re-upload photos manually if needed)
+              </li>
+            )}
           </ul>
+          {result.mediaWarnings.length > 0 && (
+            <ul className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 max-h-32 overflow-auto space-y-1">
+              {result.mediaWarnings.slice(0, 20).map((w, i) => (
+                <li key={`${w.row}-${i}`}>
+                  Row {w.row}
+                  {w.email ? ` (${w.email})` : ""}: {w.detail}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

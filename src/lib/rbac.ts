@@ -103,6 +103,7 @@ export const NAV_ROLE_MAP: Record<string, readonly Role[]> = {
   "/dashboard/reports": [...HR_ROLES, "FINANCE", "DEPT_HEAD"],
   "/dashboard/settings": ROLES,
   "/dashboard/settings/profile-requests": HR_ROLES,
+  "/dashboard/settings/passwords": HR_ROLES,
   "/dashboard/settings/departments": HR_ROLES,
   "/dashboard/settings/positions": HR_ROLES,
   "/dashboard/settings/leave-types": HR_ROLES,
@@ -148,6 +149,7 @@ export const PAGE_ROLE_GUARDS: { prefix: string; roles: readonly string[] }[] = 
   { prefix: "/dashboard/settings/holidays", roles: HR_ROLES },
   { prefix: "/dashboard/settings/letters", roles: HR_ROLES },
   { prefix: "/dashboard/settings/profile-requests", roles: HR_ROLES },
+  { prefix: "/dashboard/settings/passwords", roles: HR_ROLES },
   // Main settings = My Profile for everyone
   { prefix: "/dashboard/settings", roles: ROLES },
   { prefix: "/dashboard/payroll", roles: PAYROLL_ROLES },

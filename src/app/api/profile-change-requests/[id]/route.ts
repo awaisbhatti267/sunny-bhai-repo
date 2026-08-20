@@ -2,7 +2,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiError, requireRoles, requireTenant } from "@/lib/api-auth";
 import { HR_ROLES } from "@/lib/rbac";
-import { applyProfileChangeApproval } from "@/lib/profile-change-request";
+import {
+  applyProfileChangeApproval,
+  canReviewProfileRequest,
+} from "@/lib/profile-change-request";
 import { serverError } from "@/lib/validate";
 import { revalidateModule } from "@/lib/revalidate";
 
@@ -61,6 +64,29 @@ export async function PATCH(
 
     const roleErr = await requireRoles(tenant, [...HR_ROLES]);
     if (roleErr) return roleErr;
+
+    const requester = await db.employee.findFirst({
+      where: { id: existing.employeeId, companyId: tenant.companyId },
+      select: {
+        userId: true,
+        user: { select: { role: true } },
+      },
+    });
+    const requesterRole = requester?.user?.role ?? "EMPLOYEE";
+
+    if (!canReviewProfileRequest(tenant.role, requesterRole)) {
+      return apiError(
+        requesterRole === "HR_MANAGER" || requesterRole === "HR"
+          ? "Only Super Admin can review HR profile requests"
+          : "Not allowed to review this request",
+        403,
+        "FORBIDDEN"
+      );
+    }
+
+    if (requester?.userId === tenant.userId) {
+      return apiError("You cannot review your own request", 403, "FORBIDDEN");
+    }
 
     const parsed = reviewSchema.safeParse(body);
     if (!parsed.success) {

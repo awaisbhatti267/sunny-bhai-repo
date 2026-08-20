@@ -7,6 +7,7 @@ import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, Briefcase, DollarSign, 
 import { requirePageTenant, employeeTenantWhere } from "@/lib/tenant";
 import { EmployeeDocumentsPanel } from "@/components/employees/EmployeeDocumentsPanel";
 import EmployeeDeleteButton from "@/components/employees/EmployeeDeleteButton";
+import { EmployeeResetPasswordButton } from "@/components/employees/EmployeeResetPasswordButton";
 import { HR_ROLES, hasAnyRole } from "@/lib/rbac";
 
 export default async function EmployeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -53,7 +54,13 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
             <Edit className="w-4 h-4" /> Edit
           </Link>
           {hasAnyRole(tenant.role, HR_ROLES) && (
-            <EmployeeDeleteButton employeeId={id} />
+            <>
+              <EmployeeResetPasswordButton
+                employeeId={id}
+                employeeLabel={`${emp.firstName} ${emp.lastName}`}
+              />
+              <EmployeeDeleteButton employeeId={id} />
+            </>
           )}
         </div>
       </div>

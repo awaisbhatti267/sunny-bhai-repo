@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { requirePageTenant } from "@/lib/tenant";
 import { hasAnyRole, HR_ROLES } from "@/lib/rbac";
+import { canReviewProfileRequest } from "@/lib/profile-change-request";
 import { redirect } from "next/navigation";
 import { ProfileChangeRequestList } from "@/components/settings/ProfileChangeRequestList";
 import { UserRoundPen } from "lucide-react";
@@ -29,12 +30,18 @@ export async function ProfileRequestsContent() {
           empCode: true,
           email: true,
           department: { select: { name: true } },
+          user: { select: { role: true } },
         },
       },
     },
   });
 
-  const pending = requests.filter((r) => r.status === "PENDING").length;
+  const visible = requests.filter((r) =>
+    canReviewProfileRequest(tenant.role, r.employee.user?.role ?? "EMPLOYEE")
+  );
+
+  const pending = visible.filter((r) => r.status === "PENDING").length;
+  const isSuper = tenant.role === "SUPER_ADMIN";
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -44,14 +51,17 @@ export async function ProfileRequestsContent() {
           Profile change requests
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          {pending} pending · Approve applies new details to the employee
-          profile (avatar stays separate).
+          {pending} pending ·{" "}
+          {isSuper
+            ? "Employees → HR; HR staff → you (Super Admin)."
+            : "Employee requests for your review. HR staff requests go to Super Admin."}
         </p>
       </div>
 
       <ProfileChangeRequestList
         canReview
-        rows={requests.map((r) => ({
+        viewerRole={tenant.role}
+        rows={visible.map((r) => ({
           id: r.id,
           status: r.status,
           note: r.note,
@@ -60,6 +70,7 @@ export async function ProfileRequestsContent() {
           currentJson: r.currentJson,
           createdAt: r.createdAt.toISOString(),
           employeeId: r.employeeId,
+          requesterRole: r.employee.user?.role ?? "EMPLOYEE",
           employee: r.employee,
         }))}
       />

@@ -18,6 +18,7 @@ export function EmployeesFilterBar({
   initialStatus,
   from,
   to,
+  canSeeInactive = false,
 }: {
   departments: Dept[];
   initialQ: string;
@@ -25,6 +26,8 @@ export function EmployeesFilterBar({
   initialStatus?: string;
   from?: string;
   to?: string;
+  /** HR / Admin can filter INACTIVE & TERMINATED */
+  canSeeInactive?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -139,7 +142,10 @@ export function EmployeesFilterBar({
           aria-label="Status"
         >
           <option value="">All Status</option>
-          {["ACTIVE", "INACTIVE", "ON_LEAVE", "TERMINATED"].map((s) => (
+          {(canSeeInactive
+            ? ["ACTIVE", "ON_LEAVE", "INACTIVE", "TERMINATED"]
+            : ["ACTIVE", "ON_LEAVE"]
+          ).map((s) => (
             <option key={s} value={s}>
               {s}
             </option>

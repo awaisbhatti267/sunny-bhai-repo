@@ -1,6 +1,6 @@
 export { generateTempPassword } from "./temp-password";
 
-export const IMPORT_BATCH_SIZE = 100;
+export const IMPORT_BATCH_SIZE = 15;
 export const IMPORT_MAX_ROWS = 10_000;
 
 /** Canonical import field keys */
@@ -26,6 +26,12 @@ export const IMPORT_FIELDS = [
   "employmentType",
   "workLocation",
   "status",
+  "emergencyName",
+  "emergencyRelation",
+  "emergencyPhone",
+  "avatarUrl",
+  "cnicFrontUrl",
+  "cnicBackUrl",
 ] as const;
 
 export type ImportField = (typeof IMPORT_FIELDS)[number];
@@ -67,7 +73,14 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
     "staff id",
     "emp id",
   ],
-  phone: ["phone", "mobile", "cellphone", "cell", "contact", "phone number"],
+  phone: [
+    "phone",
+    "mobile",
+    "cellphone",
+    "cell",
+    "phone number",
+    "mobile number",
+  ],
   dateOfBirth: ["dateofbirth", "date of birth", "dob", "birth date", "birthday"],
   gender: ["gender", "sex"],
   nationalId: [
@@ -77,6 +90,7 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
     "nic",
     "id number",
     "cnic number",
+    "national id / cnic",
   ],
   basicSalary: ["basicsalary", "basic salary", "salary", "gross salary", "pay"],
   bankName: ["bankname", "bank name", "bank"],
@@ -86,8 +100,15 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
     "account number",
     "account no",
     "iban",
+    "bank account / iban",
   ],
-  address: ["address", "street", "home address"],
+  address: [
+    "address",
+    "street",
+    "home address",
+    "street address",
+    "residential address",
+  ],
   city: ["city", "town"],
   country: ["country"],
   managerEmpCode: [
@@ -98,9 +119,51 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
     "reporting manager",
     "manager",
   ],
-  employmentType: ["employmenttype", "employment type", "emp type", "type"],
-  workLocation: ["worklocation", "work location", "location", "work mode"],
+  employmentType: ["employmenttype", "employment type", "emp type"],
+  workLocation: ["worklocation", "work location", "work mode"],
   status: ["status", "employee status"],
+  emergencyName: [
+    "contact name",
+    "emergency name",
+    "emergency contact",
+    "emergency contact name",
+  ],
+  emergencyRelation: [
+    "relationship",
+    "relation",
+    "emergency relation",
+    "emergency relationship",
+  ],
+  emergencyPhone: [
+    "phone number 2",
+    "phone number2",
+    "emergency phone",
+    "emergency mobile",
+    "alt phone",
+    "alternate phone",
+    "secondary phone",
+  ],
+  avatarUrl: [
+    "profile photo",
+    "profile picture",
+    "avatar",
+    "photo url",
+    "picture url",
+  ],
+  cnicFrontUrl: [
+    "cnic front",
+    "cnic front side",
+    "front cnic",
+    "id front",
+    "cnic frontside",
+  ],
+  cnicBackUrl: [
+    "cnic back",
+    "cnic back side",
+    "back cnic",
+    "id back",
+    "cnic backside",
+  ],
 };
 
 export function normalizeHeader(h: string): string {
@@ -119,19 +182,39 @@ export function autoMapHeaders(
 
   for (const header of headers) {
     const norm = normalizeHeader(header);
-    let matched: ImportField | "" = "";
+    let bestField: ImportField | "" = "";
+    let bestScore = 0;
+
     for (const field of IMPORT_FIELDS) {
       if (used.has(field)) continue;
-      const aliases = HEADER_ALIASES[field];
+      let score = 0;
+      for (const a of HEADER_ALIASES[field]) {
+        if (a === norm) score = Math.max(score, 100);
+        else if (norm.startsWith(`${a} `)) score = Math.max(score, 70);
+        else if (norm.includes(a) && a.length >= 4)
+          score = Math.max(score, 40 + Math.min(a.length, 20));
+        else if (a.includes(norm) && norm.length >= 4)
+          score = Math.max(score, 25);
+      }
+      // Don't map secondary phone columns to primary phone
       if (
-        aliases.some((a) => a === norm || norm.includes(a) || a.includes(norm))
+        field === "phone" &&
+        /\b(2|two|alt|emergency|secondary)\b/.test(norm)
       ) {
-        matched = field;
-        used.add(field);
-        break;
+        score = 0;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestField = field;
       }
     }
-    map[header] = matched;
+
+    if (bestField && bestScore >= 25) {
+      map[header] = bestField;
+      used.add(bestField);
+    } else {
+      map[header] = "";
+    }
   }
   return map;
 }
@@ -164,12 +247,29 @@ export function buildTemplateCsv(): string {
     "FULL_TIME",
     "ON_SITE",
     "ACTIVE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
   ];
   return `${headers.join(",")}\n${sample.join(",")}\n`;
 }
 
+/** Turbopack / CJS interop: `default` is often undefined for `xlsx`. */
+async function loadXlsx() {
+  const mod = await import("xlsx");
+  const XLSX =
+    (mod as unknown as { default?: typeof mod }).default ?? mod;
+  if (!XLSX || typeof (XLSX as { read?: unknown }).read !== "function") {
+    throw new Error("Spreadsheet library failed to load");
+  }
+  return XLSX as typeof import("xlsx");
+}
+
 export async function buildTemplateXlsxBuffer(): Promise<Buffer> {
-  const { default: XLSX } = await import("xlsx");
+  const XLSX = await loadXlsx();
   const headers = templateHeaders();
   const sample = [
     "ali.khan@example.com",
@@ -193,6 +293,12 @@ export async function buildTemplateXlsxBuffer(): Promise<Buffer> {
     "FULL_TIME",
     "ON_SITE",
     "ACTIVE",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
   ];
   const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
   const wb = XLSX.utils.book_new();
@@ -212,7 +318,7 @@ export async function parseSpreadsheetBuffer(
     return parseCsvText(text);
   }
 
-  const { default: XLSX } = await import("xlsx");
+  const XLSX = await loadXlsx();
   const wb = XLSX.read(bytes, { type: "buffer", cellDates: true });
   const sheetName = wb.SheetNames[0];
   if (!sheetName) return { headers: [], rows: [] };
@@ -331,6 +437,24 @@ function parseDateLoose(v?: string): Date | null {
   return null;
 }
 
+function normalizeNationalId(v?: string): string | undefined {
+  if (!v?.trim()) return undefined;
+  const s = v.trim().replace(/,/g, "");
+  // Excel often exports long CNIC as scientific notation
+  if (/^\d+(\.\d+)?e[+\-]?\d+$/i.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n) && n > 0) {
+      return String(Math.round(n));
+    }
+  }
+  return s;
+}
+
+function looksLikeUrl(v?: string): boolean {
+  if (!v?.trim()) return false;
+  return /^https?:\/\//i.test(v.trim()) || /drive\.google\.com/i.test(v);
+}
+
 export type ValidatedImportRow = {
   row: number;
   ok: boolean;
@@ -358,6 +482,12 @@ export type ValidatedImportRow = {
     employmentType?: string;
     workLocation?: string;
     status?: string;
+    emergencyName?: string;
+    emergencyRelation?: string;
+    emergencyPhone?: string;
+    avatarUrl?: string;
+    cnicFrontUrl?: string;
+    cnicBackUrl?: string;
   } | null;
 };
 
@@ -372,6 +502,28 @@ export function validateMappedRows(
   return rows.map((r) => {
     const errors: string[] = [];
     const warnings: string[] = [];
+
+    // Missing employment fields → same defaults as Add Employee form
+    if (!r.department?.trim()) {
+      r.department = "General";
+      warnings.push("department → General");
+    }
+    if (!r.position?.trim()) {
+      r.position = "Employee";
+      warnings.push("position → Employee");
+    }
+    if (!r.employmentType?.trim()) {
+      r.employmentType = "FULL_TIME";
+      warnings.push("employmentType → FULL_TIME");
+    }
+    if (!r.workLocation?.trim()) {
+      r.workLocation = "ON_SITE";
+      warnings.push("workLocation → ON_SITE");
+    }
+    if (!r.status?.trim()) {
+      r.status = "ACTIVE";
+      warnings.push("status → ACTIVE");
+    }
 
     for (const f of REQUIRED_FIELDS) {
       if (!r[f]?.trim()) errors.push(`Missing ${f}`);
@@ -395,17 +547,50 @@ export function validateMappedRows(
     }
     if (!joining) {
       joining = today;
-      if (!r.joiningDate) warnings.push("joiningDate defaulted to today");
+      if (!r.joiningDate) warnings.push("joiningDate → today");
     }
 
     const dob = parseDateLoose(r.dateOfBirth);
     if (r.dateOfBirth && !dob) warnings.push("Invalid dateOfBirth ignored");
 
+    // Basic salary: omit / 0 when not in sheet (do not invent pay)
     let salary: number | undefined;
-    if (r.basicSalary != null && r.basicSalary !== "") {
+    if (r.basicSalary != null && String(r.basicSalary).trim() !== "") {
       const n = Number(String(r.basicSalary).replace(/,/g, ""));
       if (Number.isFinite(n) && n >= 0) salary = n;
       else warnings.push("Invalid basicSalary ignored");
+    } else {
+      salary = 0;
+    }
+
+    const nationalId = normalizeNationalId(r.nationalId);
+
+    const avatarUrl = looksLikeUrl(r.avatarUrl)
+      ? r.avatarUrl!.trim()
+      : undefined;
+    const cnicFrontUrl = looksLikeUrl(r.cnicFrontUrl)
+      ? r.cnicFrontUrl!.trim()
+      : undefined;
+    const cnicBackUrl = looksLikeUrl(r.cnicBackUrl)
+      ? r.cnicBackUrl!.trim()
+      : undefined;
+    if (r.avatarUrl?.trim() && !avatarUrl)
+      warnings.push("Profile photo link invalid");
+    if (r.cnicFrontUrl?.trim() && !cnicFrontUrl)
+      warnings.push("CNIC front link invalid");
+    if (r.cnicBackUrl?.trim() && !cnicBackUrl)
+      warnings.push("CNIC back link invalid");
+    const mediaCount = [avatarUrl, cnicFrontUrl, cnicBackUrl].filter(
+      Boolean
+    ).length;
+    if (mediaCount)
+      warnings.push(`${mediaCount} photo(s) will download from Drive`);
+
+    const emergencyName = r.emergencyName?.trim() || undefined;
+    const emergencyRelation = r.emergencyRelation?.trim() || undefined;
+    const emergencyPhone = r.emergencyPhone?.trim() || undefined;
+    if ((emergencyName || emergencyPhone) && !(emergencyName && emergencyPhone)) {
+      warnings.push("Emergency contact incomplete (need name + phone)");
     }
 
     if (errors.length) {
@@ -428,7 +613,7 @@ export function validateMappedRows(
         phone: r.phone?.trim() || undefined,
         dateOfBirth: dob ? dob.toISOString() : undefined,
         gender: r.gender?.trim() || undefined,
-        nationalId: r.nationalId?.trim() || undefined,
+        nationalId,
         basicSalary: salary,
         bankName: r.bankName?.trim() || undefined,
         bankAccount: r.bankAccount?.trim() || undefined,
@@ -438,11 +623,18 @@ export function validateMappedRows(
         managerEmpCode: r.managerEmpCode?.trim() || undefined,
         employmentType:
           r.employmentType?.trim().toUpperCase().replace(/\s+/g, "_") ||
-          undefined,
+          "FULL_TIME",
         workLocation:
           r.workLocation?.trim().toUpperCase().replace(/\s+/g, "_") ||
-          undefined,
-        status: r.status?.trim().toUpperCase().replace(/\s+/g, "_") || undefined,
+          "ON_SITE",
+        status:
+          r.status?.trim().toUpperCase().replace(/\s+/g, "_") || "ACTIVE",
+        emergencyName,
+        emergencyRelation,
+        emergencyPhone,
+        avatarUrl,
+        cnicFrontUrl,
+        cnicBackUrl,
       },
     };
   });

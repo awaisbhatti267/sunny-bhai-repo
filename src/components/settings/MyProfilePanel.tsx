@@ -24,6 +24,7 @@ import {
   ProfileChangeRequestList,
   type ProfileChangeReqRow,
 } from "./ProfileChangeRequestList";
+import { canSubmitProfileChangeRequest } from "@/lib/profile-change-request";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-PK", {
@@ -203,10 +204,15 @@ export function MyProfilePanel({
           )}
         </div>
 
-        {emp && (
+        {emp && canSubmitProfileChangeRequest(profile.role) && (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-5">
             <ProfileChangeRequestForm
               disabled={hasPendingRequest}
+              reviewerLabel={
+                profile.role === "HR_MANAGER" || profile.role === "HR"
+                  ? "Super Admin"
+                  : "HR"
+              }
               defaults={{
                 phone: emp.phone || "",
                 address: emp.address || "",

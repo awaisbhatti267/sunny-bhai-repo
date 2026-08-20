@@ -7,6 +7,7 @@ import { getStatusColor } from "@/lib/utils";
 import {
   parseProposedJson,
   PROFILE_FIELD_LABELS,
+  canReviewProfileRequest,
   type ProfileChangeFields,
 } from "@/lib/profile-change-request";
 
@@ -19,6 +20,7 @@ export type ProfileChangeReqRow = {
   currentJson: string;
   createdAt: string;
   employeeId?: string;
+  requesterRole?: string;
   employee?: {
     id?: string;
     firstName: string;
@@ -72,10 +74,12 @@ export function ProfileChangeRequestList({
   rows,
   canReview,
   myEmployeeId = null,
+  viewerRole,
 }: {
   rows: ProfileChangeReqRow[];
   canReview: boolean;
   myEmployeeId?: string | null;
+  viewerRole?: string;
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -126,6 +130,14 @@ export function ProfileChangeRequestList({
         const proposed = parseProposedJson(r.proposedJson);
         const current = parseProposedJson(r.currentJson);
         const diffs = fieldPairs(proposed, current);
+        const showReview =
+          r.status === "PENDING" &&
+          canReview &&
+          (!viewerRole ||
+            canReviewProfileRequest(
+              viewerRole,
+              r.requesterRole ?? "EMPLOYEE"
+            ));
         return (
           <div
             key={r.id}
@@ -193,7 +205,7 @@ export function ProfileChangeRequestList({
               <p className="text-xs text-slate-500">No field diffs</p>
             )}
 
-            {r.status === "PENDING" && canReview && (
+            {r.status === "PENDING" && showReview && (
               <div className="pt-2 border-t border-slate-100 space-y-2">
                 <input
                   className="form-input text-xs"

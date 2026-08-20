@@ -1,5 +1,26 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { hasAnyRole, HR_ROLES } from "@/lib/rbac";
+
+/** Super Admin does not submit profile-change requests. */
+export function canSubmitProfileChangeRequest(role: string | null | undefined) {
+  return !!role && role !== "SUPER_ADMIN";
+}
+
+/** HR staff requests go to Super Admin; everyone else goes to HR. */
+export function profileRequestNeedsSuperAdmin(requesterRole: string) {
+  return requesterRole === "HR_MANAGER" || requesterRole === "HR";
+}
+
+export function canReviewProfileRequest(
+  viewerRole: string,
+  requesterRole: string
+) {
+  if (profileRequestNeedsSuperAdmin(requesterRole)) {
+    return viewerRole === "SUPER_ADMIN";
+  }
+  return hasAnyRole(viewerRole, HR_ROLES);
+}
 
 const optionalDate = z
   .union([

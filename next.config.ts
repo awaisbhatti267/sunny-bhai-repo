@@ -6,6 +6,8 @@ const withBundleAnalyzer = bundleAnalyzer({
 });
 
 const nextConfig: NextConfig = {
+  // Keep SheetJS outside the Turbopack bundle — default export breaks otherwise
+  serverExternalPackages: ["xlsx"],
   // Tree-shake lucide-react (and similar) so barrel imports don't ship the full icon set
   experimental: {
     optimizePackageImports: ["lucide-react"],

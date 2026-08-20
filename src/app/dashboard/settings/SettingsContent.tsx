@@ -181,6 +181,11 @@ export async function SettingsContent({
               count: "Employee corrections",
               href: "/dashboard/settings/profile-requests",
             },
+            {
+              label: "Reset employee passwords",
+              count: "Temp login passwords",
+              href: "/dashboard/settings/passwords",
+            },
           ].map((item) => (
             <div
               key={item.label}

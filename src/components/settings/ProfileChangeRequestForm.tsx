@@ -21,9 +21,12 @@ type Defaults = {
 export function ProfileChangeRequestForm({
   defaults,
   disabled,
+  reviewerLabel = "HR",
 }: {
   defaults: Defaults;
   disabled?: boolean;
+  /** Who reviews this request — "HR" or "Super Admin" */
+  reviewerLabel?: string;
 }) {
   const router = useRouter();
   const [form, setForm] = useState(defaults);
@@ -88,8 +91,8 @@ export function ProfileChangeRequestForm({
           Request profile update
         </h3>
         <p className="text-xs text-slate-500 mt-0.5">
-          Send correct contact / address details. HR approval saves them to your
-          profile. Photo stays instant (top-right avatar).
+          Send correct contact / address details. {reviewerLabel} approval saves
+          them to your profile. Photo stays instant (top-right avatar).
         </p>
       </div>
 
@@ -208,7 +211,7 @@ export function ProfileChangeRequestForm({
 
       <label className="space-y-1 block">
         <span className="text-xs font-semibold text-slate-600">
-          Note to HR (optional)
+          Note to {reviewerLabel} (optional)
         </span>
         <textarea
           className="form-input min-h-[72px]"
@@ -228,7 +231,7 @@ export function ProfileChangeRequestForm({
         ) : (
           <Send className="w-4 h-4" />
         )}
-        Send to HR
+        {busy ? "Sending…" : `Send to ${reviewerLabel}`}
       </button>
     </form>
   );

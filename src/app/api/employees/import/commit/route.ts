@@ -37,6 +37,12 @@ const rowSchema = z.object({
       employmentType: z.string().optional(),
       workLocation: z.string().optional(),
       status: z.string().optional(),
+      emergencyName: z.string().optional(),
+      emergencyRelation: z.string().optional(),
+      emergencyPhone: z.string().optional(),
+      avatarUrl: z.string().optional(),
+      cnicFrontUrl: z.string().optional(),
+      cnicBackUrl: z.string().optional(),
     })
     .nullable(),
 });
@@ -126,8 +132,9 @@ export async function POST(req: Request) {
       errors: result.errors,
       createdLogins: result.createdLogins,
       managerLinksPending: result.managerLinksPending,
+      mediaWarnings: result.mediaWarnings,
       nextEmpCodeStart: result.nextEmpCodeStart,
-      note: "Each new login has its own temporaryPassword in createdLogins (shown once).",
+      note: "Each new login has its own temporaryPassword in createdLogins (shown once). Photos download from Drive when links are public.",
     });
   } catch (err) {
     return serverError("employees-import-commit", err, "Import failed");

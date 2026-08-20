@@ -11,7 +11,7 @@ export default function EmployeeDeleteButton({ employeeId }: { employeeId: strin
   const [error, setError] = useState<string | null>(null);
 
   const handleDelete = async () => {
-    if (!confirm("Delete this employee? This will mark them as INACTIVE.")) return;
+    if (!confirm("Mark this employee as INACTIVE?\n\nThey will move to the bottom of the list (visible only to HR / Admin). Login will be disabled.")) return;
     setError(null);
     setLoading(true);
     try {
@@ -39,7 +39,7 @@ export default function EmployeeDeleteButton({ employeeId }: { employeeId: strin
         className="flex items-center gap-1.5 text-sm bg-red-600 text-white rounded-lg px-3 py-2 hover:bg-red-700 disabled:opacity-60"
         title="Delete employee"
       >
-        <Trash2 className="w-4 h-4" /> {loading ? "Deleting..." : "Delete"}
+        <Trash2 className="w-4 h-4" /> {loading ? "Deactivating…" : "Deactivate"}
       </button>
     </div>
   );

@@ -6,6 +6,7 @@ import {
   slugCode,
   type ValidatedImportRow,
 } from "@/lib/employee-import";
+import { uploadImportImage } from "@/lib/import-drive-media";
 
 async function resolveDepartment(
   companyId: string,
@@ -97,8 +98,13 @@ export type ImportCommitResult = {
   created: number;
   skipped: number;
   errors: { row: number; email?: string; error: string }[];
-  createdLogins: { email: string; empCode: string; temporaryPassword: string }[];
+  createdLogins: {
+    email: string;
+    empCode: string;
+    temporaryPassword: string;
+  }[];
   managerLinksPending: { empCode: string; managerEmpCode: string }[];
+  mediaWarnings: { row: number; email?: string; detail: string }[];
 };
 
 export async function commitEmployeeImportBatch(opts: {
@@ -118,6 +124,7 @@ export async function commitEmployeeImportBatch(opts: {
     errors: [],
     createdLogins: [],
     managerLinksPending: [],
+    mediaWarnings: [],
   };
 
   for (const item of rows) {
@@ -168,7 +175,6 @@ export async function commitEmployeeImportBatch(opts: {
       } else {
         empSeq += 1;
         empCode = `EMP-${String(empSeq).padStart(3, "0")}`;
-        // ensure unique
         while (
           await db.employee.findUnique({
             where: { empCode },
@@ -252,6 +258,84 @@ export async function commitEmployeeImportBatch(opts: {
           country: d.country || null,
         },
       });
+
+      let avatar: string | null = null;
+      let cnicFront: string | null = null;
+      let cnicBack: string | null = null;
+
+      if (d.avatarUrl) {
+        const up = await uploadImportImage({
+          companyId,
+          userId: user.id,
+          kind: "avatar",
+          sourceUrl: d.avatarUrl,
+        });
+        if ("url" in up) avatar = up.url;
+        else
+          result.mediaWarnings.push({
+            row: item.row,
+            email: d.email,
+            detail: `Profile photo: ${up.error}`,
+          });
+      }
+      if (d.cnicFrontUrl) {
+        const up = await uploadImportImage({
+          companyId,
+          userId: user.id,
+          kind: "cnic_front",
+          sourceUrl: d.cnicFrontUrl,
+        });
+        if ("url" in up) cnicFront = up.url;
+        else
+          result.mediaWarnings.push({
+            row: item.row,
+            email: d.email,
+            detail: `CNIC front: ${up.error}`,
+          });
+      }
+      if (d.cnicBackUrl) {
+        const up = await uploadImportImage({
+          companyId,
+          userId: user.id,
+          kind: "cnic_back",
+          sourceUrl: d.cnicBackUrl,
+        });
+        if ("url" in up) cnicBack = up.url;
+        else
+          result.mediaWarnings.push({
+            row: item.row,
+            email: d.email,
+            detail: `CNIC back: ${up.error}`,
+          });
+      }
+
+      if (avatar || cnicFront || cnicBack) {
+        await db.employee.update({
+          where: { id: employee.id },
+          data: {
+            ...(avatar ? { avatar } : {}),
+            ...(cnicFront ? { cnicFront } : {}),
+            ...(cnicBack ? { cnicBack } : {}),
+          },
+        });
+        if (avatar) {
+          await db.user.update({
+            where: { id: user.id },
+            data: { avatar },
+          });
+        }
+      }
+
+      if (d.emergencyName && d.emergencyPhone) {
+        await db.emergencyContact.create({
+          data: {
+            employeeId: employee.id,
+            name: d.emergencyName,
+            relation: d.emergencyRelation || "Other",
+            phone: d.emergencyPhone,
+          },
+        });
+      }
 
       await db.onboardingChecklist.create({
         data: {

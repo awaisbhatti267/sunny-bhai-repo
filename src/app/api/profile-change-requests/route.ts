@@ -2,9 +2,12 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
 import {
+  canReviewProfileRequest,
+  canSubmitProfileChangeRequest,
   hasMeaningfulChange,
   normalizeProposed,
   profileChangeFieldsSchema,
+  profileRequestNeedsSuperAdmin,
   snapshotEmployeeProfile,
 } from "@/lib/profile-change-request";
 import { parseBody, serverError } from "@/lib/validate";
@@ -16,7 +19,7 @@ const createSchema = z.object({
   note: z.string().trim().max(1000).optional().nullable(),
 });
 
-function canReview(role: string) {
+function canReviewAny(role: string) {
   return hasAnyRole(role, HR_ROLES);
 }
 
@@ -27,7 +30,7 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const status = url.searchParams.get("status") || undefined;
-  const review = canReview(tenant.role);
+  const review = canReviewAny(tenant.role);
 
   try {
     const me = await db.employee.findFirst({
@@ -56,12 +59,24 @@ export async function GET(req: Request) {
             empCode: true,
             email: true,
             department: { select: { name: true } },
+            user: { select: { role: true } },
           },
         },
       },
     });
 
-    return Response.json({ success: true, requests, canReview: review });
+    // HR sees employee requests; Super Admin also sees HR→Admin queue
+    const visible = review
+      ? requests.filter((r) =>
+          canReviewProfileRequest(tenant.role, r.employee.user?.role ?? "EMPLOYEE")
+        )
+      : requests;
+
+    return Response.json({
+      success: true,
+      requests: visible,
+      canReview: review,
+    });
   } catch (err) {
     return serverError("profile-change-list", err, "Failed to list requests");
   }
@@ -71,6 +86,14 @@ export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();
   if (error) return error;
   if (!tenant.companyId) return apiError("No company", 400);
+
+  if (!canSubmitProfileChangeRequest(tenant.role)) {
+    return apiError(
+      "Super Admin updates profile directly — no request needed",
+      403,
+      "FORBIDDEN"
+    );
+  }
 
   try {
     const parsed = await parseBody(req, createSchema);
@@ -90,8 +113,11 @@ export async function POST(req: Request) {
       where: { employeeId: me.id, status: "PENDING" },
     });
     if (pending) {
+      const waitFor = profileRequestNeedsSuperAdmin(tenant.role)
+        ? "Super Admin"
+        : "HR";
       return apiError(
-        "You already have a pending profile change request. Wait for HR review.",
+        `You already have a pending profile change request. Wait for ${waitFor} review.`,
         409,
         "CONFLICT"
       );

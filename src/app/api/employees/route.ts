@@ -7,6 +7,7 @@ import {
   requireRoles,
   requireTenant,
 } from "@/lib/api-auth";
+import { hasAnyRole } from "@/lib/rbac";
 import {
   assertDeptInTenant,
   assertEmployeeInTenant,
@@ -27,8 +28,14 @@ export async function GET() {
   if (roleErr) return roleErr;
 
   try {
+    const canSeeInactive = hasAnyRole(tenant.role, HR_ROLES);
     const employees = await db.employee.findMany({
-      where: employeeTenantWhere(tenant.companyId),
+      where: {
+        ...employeeTenantWhere(tenant.companyId),
+        ...(canSeeInactive
+          ? {}
+          : { status: { notIn: ["INACTIVE", "TERMINATED"] } }),
+      },
       select: {
         id: true,
         empCode: true,
@@ -42,8 +49,14 @@ export async function GET() {
         department: { select: { name: true } },
         position: { select: { title: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       take: 200,
+    });
+    // Active / on-leave first, inactive last
+    employees.sort((a, b) => {
+      const rank = (s: string) =>
+        s === "INACTIVE" || s === "TERMINATED" ? 1 : 0;
+      return rank(a.status) - rank(b.status);
     });
     return Response.json({ success: true, employees });
   } catch (err) {

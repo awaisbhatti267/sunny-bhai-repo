@@ -86,7 +86,18 @@ export async function getPendingApprovals(params: {
     }),
     isHr
       ? db.profileChangeRequest.count({
-          where: { companyId, status: "PENDING" },
+          where: {
+            companyId,
+            status: "PENDING",
+            // HR reviews employees; Super Admin also reviews HR/HR_MANAGER requests
+            ...(role === "SUPER_ADMIN"
+              ? {}
+              : {
+                  employee: {
+                    user: { role: { notIn: ["HR", "HR_MANAGER", "SUPER_ADMIN"] } },
+                  },
+                }),
+          },
         })
       : me
         ? db.profileChangeRequest.count({

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { apiError, requireRoles, requireTenant } from "@/lib/api-auth";
 import { companyTenantWhere, employeeTenantWhere, viaEmployee } from "@/lib/tenant";
-import { EXPORT_MODULE_ROLES, HR_ROLES } from "@/lib/rbac";
+import { EXPORT_MODULE_ROLES, HR_ROLES, hasAnyRole } from "@/lib/rbac";
 import { parseQuery, serverError } from "@/lib/validate";
 import { exportQuerySchema } from "@/lib/validators";
 
@@ -127,11 +127,23 @@ export async function GET(req: NextRequest) {
       }
 
       case "employees": {
+        const canSeeInactive = hasAnyRole(tenant.role, HR_ROLES);
         const rows = await db.employee.findMany({
-          where: { ...(dr ? { joiningDate: dr } : {}), ...empW },
+          where: {
+            ...(dr ? { joiningDate: dr } : {}),
+            ...empW,
+            ...(canSeeInactive
+              ? {}
+              : { status: { notIn: ["INACTIVE", "TERMINATED"] } }),
+          },
           include: { department: true, position: true },
           orderBy: { joiningDate: "desc" },
           take: 5000,
+        });
+        rows.sort((a, b) => {
+          const rank = (s: string) =>
+            s === "INACTIVE" || s === "TERMINATED" ? 1 : 0;
+          return rank(a.status) - rank(b.status);
         });
         csv = toCSV(
           ["Emp Code", "First Name", "Last Name", "Email", "Phone", "Department", "Position", "Employment Type", "Status", "Joining Date", "Confirmation Date", "City", "Country"],
