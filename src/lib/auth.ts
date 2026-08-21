@@ -92,7 +92,7 @@ const nextAuth = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -115,8 +115,10 @@ const nextAuth = NextAuth({
         typeof token.lastAvatarChecked === "number"
           ? (token.lastAvatarChecked as number)
           : 0;
-      const due = Date.now() - last > JWT_REFRESH_MS;
-      const avatarDue = Date.now() - lastAvatar > 5 * 60_000;
+      /** Session.update() after settings/logo save — refresh branding immediately */
+      const forceRefresh = trigger === "update";
+      const due = forceRefresh || Date.now() - last > JWT_REFRESH_MS;
+      const avatarDue = forceRefresh || Date.now() - lastAvatar > 5 * 60_000;
 
       if (token.id && (due || avatarDue)) {
         try {
@@ -139,11 +141,12 @@ const nextAuth = NextAuth({
           token.avatar = dbUser.avatar ?? undefined;
           token.mustChangePassword = dbUser.mustChangePassword;
           token.lastAvatarChecked = Date.now();
+          // Keep sidebar logo in sync even on short avatar polls
+          token.companyName = dbUser.company?.name ?? null;
+          token.companyLogo = dbUser.company?.logo ?? null;
           if (due) {
             token.role = dbUser.role;
             token.companyId = dbUser.companyId;
-            token.companyName = dbUser.company?.name ?? null;
-            token.companyLogo = dbUser.company?.logo ?? null;
             token.lastChecked = Date.now();
           }
           delete token.error;

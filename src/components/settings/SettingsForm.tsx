@@ -3,6 +3,7 @@ import { useState, useRef } from "react";
 import { CheckCircle, Upload, X } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   BRAND_PRESETS,
   DEFAULT_PRIMARY,
@@ -26,6 +27,7 @@ type CompanyData = {
 
 export function SettingsForm({ company }: { company: CompanyData }) {
   const router = useRouter();
+  const { update: updateSession } = useSession();
   const [form, setForm] = useState({
     ...company,
     primaryColor: normalizeHex(company.primaryColor, DEFAULT_PRIMARY),
@@ -42,22 +44,41 @@ export function SettingsForm({ company }: { company: CompanyData }) {
   const set = (k: string, v: string | number) =>
     setForm((f) => ({ ...f, [k]: v }));
 
+  /** Persist logo + refresh JWT so sidebar shows it immediately. */
+  const persistLogo = async (logoUrl: string | null) => {
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId: company.id, logo: logoUrl ?? "" }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "Failed to save logo");
+    await updateSession();
+    router.refresh();
+  };
+
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setLogoUploading(true);
+    setError("");
     try {
       const fd = new FormData();
       fd.append("file", file);
+      fd.append("type", "avatar");
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed");
       setLogoPreview(data.url);
       setForm((f) => ({ ...f, logo: data.url }));
+      await persistLogo(data.url);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
       setLogoUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
   };
 
@@ -79,6 +100,7 @@ export function SettingsForm({ company }: { company: CompanyData }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      await updateSession();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
       router.refresh();
@@ -124,7 +146,8 @@ export function SettingsForm({ company }: { company: CompanyData }) {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs text-slate-500 mb-2">
-              Upload your company logo (PNG, JPG, SVG)
+              Upload PNG, JPG, or WebP — applies to the sidebar as soon as it
+              uploads
             </p>
             <div className="flex gap-2">
               <button
@@ -139,11 +162,23 @@ export function SettingsForm({ company }: { company: CompanyData }) {
               {logoPreview && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setLogoPreview(null);
-                    setForm((f) => ({ ...f, logo: "" }));
+                  onClick={async () => {
+                    setError("");
+                    setLogoUploading(true);
+                    try {
+                      setLogoPreview(null);
+                      setForm((f) => ({ ...f, logo: "" }));
+                      await persistLogo(null);
+                    } catch (e: unknown) {
+                      setError(
+                        e instanceof Error ? e.message : "Failed to remove logo"
+                      );
+                    } finally {
+                      setLogoUploading(false);
+                    }
                   }}
-                  className="flex items-center gap-1 text-xs text-red-600 border border-red-200 px-2.5 py-1.5 rounded-lg hover:bg-red-50"
+                  disabled={logoUploading}
+                  className="flex items-center gap-1 text-xs text-red-600 border border-red-200 px-2.5 py-1.5 rounded-lg hover:bg-red-50 disabled:opacity-50"
                 >
                   <X className="w-3 h-3" /> Remove
                 </button>
@@ -152,7 +187,7 @@ export function SettingsForm({ company }: { company: CompanyData }) {
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
               className="hidden"
               onChange={handleLogoUpload}
             />
