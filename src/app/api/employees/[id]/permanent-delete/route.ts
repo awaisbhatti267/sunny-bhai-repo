@@ -92,7 +92,7 @@ export async function POST(
       await tx.expenseClaim.deleteMany({ where: { employeeId: id } });
       await tx.ticket.deleteMany({ where: { employeeId: id } });
       await tx.travelRequest.deleteMany({ where: { employeeId: id } });
-      await tx.hrLetter.deleteMany({ where: { employeeId: id } });
+      await tx.hRLetter.deleteMany({ where: { employeeId: id } });
       await tx.exitRecord.deleteMany({ where: { employeeId: id } });
       await tx.onboardingChecklist.deleteMany({ where: { employeeId: id } });
       await tx.employeeDocument.deleteMany({ where: { employeeId: id } });
