@@ -254,10 +254,10 @@ export function EmployeeClockCard({
   const isPaused = isSessionRunning && paused && !tracking;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 via-blue-900 to-blue-700 text-white p-6 shadow-lg">
-      <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/5" />
-      <div className="absolute -left-10 bottom-0 w-32 h-32 rounded-full bg-blue-400/10" />
-      <div className="relative space-y-5">
+    <div className="relative flex h-full min-h-[22rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 via-blue-900 to-blue-700 p-6 text-white shadow-lg">
+      <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/5" />
+      <div className="absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-blue-400/10" />
+      <div className="relative flex flex-1 flex-col space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wider text-blue-200 font-semibold">
@@ -343,23 +343,23 @@ export function EmployeeClockCard({
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <button
             type="button"
             disabled={loading || !!checkIn}
             onClick={() => void clock("in")}
-            className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 bg-white text-slate-900 font-semibold text-sm rounded-xl px-4 py-2.5 hover:bg-blue-50 disabled:opacity-50"
+            className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-blue-50 disabled:opacity-50"
           >
-            <Clock className="w-4 h-4" />
+            <Clock className="h-4 w-4" />
             {checkIn ? "Checked in" : "Clock in"}
           </button>
           <button
             type="button"
             disabled={loading || !checkIn || !!checkOut}
             onClick={() => void clock("out")}
-            className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 bg-blue-500 text-white font-semibold text-sm rounded-xl px-4 py-2.5 hover:bg-blue-400 disabled:opacity-50"
+            className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-400 disabled:opacity-50"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="h-4 w-4" />
             {checkOut ? "Checked out" : "Clock out"}
           </button>
         </div>

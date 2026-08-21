@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { findTodayOrOpenAttendance } from "@/lib/attendance-today";
 import { EmployeeClockCard } from "./EmployeeClockCard";
+
 type Props = {
   employeeId: string;
   companyId: string;
@@ -12,11 +13,15 @@ type Props = {
 export async function EmployeeAttendanceEss({ employeeId }: Props) {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-  const dayStart = new Date(now);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(now);
-  dayEnd.setHours(23, 59, 59, 999);
+  const monthEnd = new Date(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    0,
+    23,
+    59,
+    59,
+    999
+  );
 
   const [todayRec, monthRecords, leaveAgg, pendingRegs] = await Promise.all([
     findTodayOrOpenAttendance(employeeId),
@@ -57,97 +62,111 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
   const leaveDays = leaveAgg._sum?.totalDays ?? 0;
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="w-full space-y-5">
       <div>
         <h1 className="text-xl font-bold text-slate-800">My Attendance</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <p className="mt-0.5 text-sm text-slate-500">
           Clock in/out and review your attendance this month
         </p>
       </div>
 
-      <EmployeeClockCard
-        employeeId={employeeId}
-        todayStatus={todayRec?.status ?? null}
-        checkIn={todayRec?.checkIn?.toISOString() ?? null}
-        checkOut={todayRec?.checkOut?.toISOString() ?? null}
-      />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-stretch">
+        {/* Today clock — primary action */}
+        <div className="xl:col-span-5">
+          <EmployeeClockCard
+            employeeId={employeeId}
+            todayStatus={todayRec?.status ?? null}
+            checkIn={todayRec?.checkIn?.toISOString() ?? null}
+            checkOut={todayRec?.checkOut?.toISOString() ?? null}
+          />
+        </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-        <div>
-          <p className="text-sm font-semibold text-amber-900">
-            Attendance incomplete?
-          </p>
-          <p className="text-xs text-amber-800 mt-0.5">
-            System slow, seminar, or manager asked laptop off — request HR
-            correction with proof.
-            {pendingRegs > 0 ? ` (${pendingRegs} pending)` : ""}
-          </p>
-        </div>
-        <Link
-          href="/dashboard/attendance/regularization"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-amber-800 text-white"
-        >
-          <ClipboardList className="w-3.5 h-3.5" />
-          Request correction
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <p className="text-2xl font-bold text-emerald-700">{present}</p>
-          <p className="text-xs text-emerald-700 mt-0.5">Present days</p>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <p className="text-2xl font-bold text-amber-700">{late}</p>
-          <p className="text-xs text-amber-700 mt-0.5">Late</p>
-        </div>
-        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
-          <p className="text-2xl font-bold text-sky-700">{leaveDays}</p>
-          <p className="text-xs text-sky-700 mt-0.5">Leave days</p>
-        </div>
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100">
-          <h3 className="text-sm font-semibold text-slate-800">This month</h3>
-        </div>
-        <div className="divide-y divide-slate-100">
-          {monthRecords.map((r) => (
-            <div
-              key={r.id}
-              className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
-            >
-              <div>
-                <p className="font-medium text-slate-800">{formatDate(r.date)}</p>
-                <p className="text-xs text-slate-500">
-                  {r.checkIn
-                    ? new Date(r.checkIn).toLocaleTimeString("en-PK", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "—"}
-                  {" → "}
-                  {r.checkOut
-                    ? new Date(r.checkOut).toLocaleTimeString("en-PK", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "—"}
-                  {r.workHours != null ? ` · ${r.workHours.toFixed(1)}h` : ""}
-                </p>
-              </div>
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusColor(r.status)}`}
-              >
-                {r.status.replace(/_/g, " ")}
-              </span>
+        {/* Stats + correction + month history */}
+        <div className="flex min-h-0 flex-col gap-4 xl:col-span-7">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="text-2xl font-bold text-emerald-700">{present}</p>
+              <p className="mt-0.5 text-xs text-emerald-700">Present days</p>
             </div>
-          ))}
-          {monthRecords.length === 0 && (
-            <p className="text-sm text-slate-500 text-center py-10">
-              No attendance records this month yet
-            </p>
-          )}
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-2xl font-bold text-amber-700">{late}</p>
+              <p className="mt-0.5 text-xs text-amber-700">Late</p>
+            </div>
+            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+              <p className="text-2xl font-bold text-sky-700">{leaveDays}</p>
+              <p className="mt-0.5 text-xs text-sky-700">Leave days</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-amber-900">
+                Attendance incomplete?
+              </p>
+              <p className="mt-0.5 text-xs text-amber-800">
+                System slow, seminar, or manager asked laptop off — request HR
+                correction with proof.
+                {pendingRegs > 0 ? ` (${pendingRegs} pending)` : ""}
+              </p>
+            </div>
+            <Link
+              href="/dashboard/attendance/regularization"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-amber-800 px-3 py-2 text-xs font-semibold text-white"
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              Request correction
+            </Link>
+          </div>
+
+          <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-100 px-5 py-3">
+              <h3 className="text-sm font-semibold text-slate-800">
+                This month
+              </h3>
+            </div>
+            <div className="max-h-[min(28rem,55vh)] flex-1 divide-y divide-slate-100 overflow-y-auto">
+              {monthRecords.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-800">
+                      {formatDate(r.date)}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {r.checkIn
+                        ? new Date(r.checkIn).toLocaleTimeString("en-PK", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                      {" → "}
+                      {r.checkOut
+                        ? new Date(r.checkOut).toLocaleTimeString("en-PK", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                      {r.workHours != null
+                        ? ` · ${r.workHours.toFixed(1)}h`
+                        : ""}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${getStatusColor(r.status)}`}
+                  >
+                    {r.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+              ))}
+              {monthRecords.length === 0 && (
+                <p className="px-5 py-12 text-center text-sm text-slate-500">
+                  No attendance records this month yet
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -79,9 +79,9 @@ export async function POST(req: Request) {
 
     if (!canAssignTo(ctx, body.assigneeId)) {
       return apiError(
-        ctx.scope === "TEAM"
+        ctx.scope === "TEAM" && !ctx.assignableIds.includes(body.assigneeId)
           ? "You can only assign tasks to yourself or your direct reports"
-          : ctx.scope === "SELF"
+          : ctx.assignableIds.length <= 1
             ? "You can only assign tasks to yourself"
             : "Assignee not allowed",
         403,

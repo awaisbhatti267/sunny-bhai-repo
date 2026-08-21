@@ -1,12 +1,11 @@
 import { db } from "@/lib/db";
 import { formatCurrency, getStatusColor } from "@/lib/utils";
 import Link from "next/link";
-import { Wallet } from "lucide-react";
+import { Eye, Wallet } from "lucide-react";
 import { getMyEmployeeId, requirePageTenant } from "@/lib/tenant";
 import { PayslipRequestForm } from "@/components/payroll/PayslipRequestForm";
 import { PayslipRequestList } from "@/components/payroll/PayslipRequestList";
 import { getRecentPayslipsForEmployee } from "@/lib/payslip-access";
-import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
 
 const MONTHS = [
   "January",
@@ -29,7 +28,7 @@ export async function MyPayslipsContent() {
 
   if (!myId) {
     return (
-      <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
         No employee profile is linked to your account. Contact HR.
       </div>
     );
@@ -64,115 +63,184 @@ export async function MyPayslipsContent() {
     }),
   ]);
 
+  const latest = slips[0] ?? null;
+  const latestGross = latest
+    ? latest.basicSalary + latest.allowances + latest.overtime
+    : 0;
+
+  const requestRows = await Promise.all(
+    requests.map(async (r) => {
+      const approvedSlips =
+        r.status === "APPROVED"
+          ? await getRecentPayslipsForEmployee(
+              myId,
+              tenant.companyId,
+              r.monthCount
+            )
+          : [];
+      return {
+        id: r.id,
+        monthCount: r.monthCount,
+        reasonType: r.reasonType,
+        reasonText: r.reasonText,
+        status: r.status,
+        reviewNote: r.reviewNote,
+        createdAt: r.createdAt.toISOString(),
+        employeeId: r.employeeId,
+        approvedSlips: approvedSlips.map((s) => ({
+          id: s.id,
+          month: s.month,
+          year: s.year,
+        })),
+      };
+    })
+  );
+
   return (
-    <div className="space-y-5 max-w-3xl">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-          <Wallet className="w-5 h-5 text-[var(--brand-primary)]" />
-          My Payslips
-        </h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Online list is view-only. After HR approves your request, View +
-          Download appear on that request for 1–3 months.
-        </p>
+    <div className="w-full space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2.5 text-xl font-bold text-slate-800">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-100 bg-gradient-to-b from-sky-50 to-white text-sky-700 shadow-[0_1px_2px_rgba(14,165,233,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]">
+              <Wallet className="h-[18px] w-[18px]" />
+            </span>
+            My Payslips
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
+            Online list is view-only. After HR approves your request, View +
+            Download appear on that request for 1–3 months.
+          </p>
+        </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100">
+      {/* ESS best practice: Net pay first */}
+      {latest && (
+        <div className="overflow-hidden rounded-2xl border border-sky-100/80 bg-gradient-to-br from-sky-50 via-white to-white shadow-[0_8px_24px_-14px_rgba(14,165,233,0.35),inset_0_1px_0_rgba(255,255,255,0.95)]">
+          <div className="grid grid-cols-1 gap-0 sm:grid-cols-3">
+            <div className="border-b border-sky-100/70 p-5 sm:border-b-0 sm:border-r sm:p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-700/80">
+                Latest take-home
+              </p>
+              <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+                {formatCurrency(latest.netPay)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {MONTHS[latest.month - 1]} {latest.year}
+              </p>
+            </div>
+            <div className="border-b border-sky-100/70 p-5 sm:border-b-0 sm:border-r sm:p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Gross pay
+              </p>
+              <p className="mt-2 text-xl font-bold text-slate-800">
+                {formatCurrency(latestGross)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Basic + allowances + OT
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3 p-5 sm:p-6">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Status
+                </p>
+                <span
+                  className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${getStatusColor(latest.status)}`}
+                >
+                  {latest.status}
+                </span>
+              </div>
+              <Link
+                href={`/dashboard/my-payslips/${latest.id}`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--brand-on-primary)]"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                View slip
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <section className="overflow-hidden rounded-2xl border border-sky-100/70 bg-gradient-to-b from-white to-sky-50/20 shadow-[0_6px_18px_-12px_rgba(14,165,233,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+        <div className="border-b border-slate-100/90 px-5 py-4 sm:px-6">
           <h2 className="text-sm font-semibold text-slate-800">
             View payslips (no download)
           </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Tap a period to open the full slip summary
+          </p>
         </div>
+
         {slips.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-12">
+          <p className="px-5 py-14 text-center text-sm text-slate-500">
             No payslips yet. They appear here after HR runs payroll.
           </p>
         ) : (
-          <ResponsiveTable className="border-0 rounded-none">
-            <table className="w-full text-sm min-w-[720px]">
-              <thead>
-                <tr className="bg-slate-50 text-left text-xs text-slate-500 uppercase tracking-wide">
-                  <th className="px-4 py-3 font-semibold">Period</th>
-                  <th className="px-4 py-3 font-semibold">Gross</th>
-                  <th className="px-4 py-3 font-semibold">Net</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {slips.map((s) => {
-                  const gross = s.basicSalary + s.allowances + s.overtime;
-                  return (
-                    <tr key={s.id} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-3 font-medium text-slate-800">
+          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 xl:grid-cols-4">
+            {slips.map((s) => {
+              const gross = s.basicSalary + s.allowances + s.overtime;
+              return (
+                <Link
+                  key={s.id}
+                  href={`/dashboard/my-payslips/${s.id}`}
+                  className="group flex min-h-[132px] flex-col justify-between rounded-2xl border border-sky-100/80 bg-gradient-to-b from-white to-sky-50/40 p-4 shadow-[0_4px_14px_-8px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-[0_10px_22px_-12px_rgba(14,165,233,0.4)]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">
                         {MONTHS[s.month - 1]} {s.year}
-                      </td>
-                      <td className="px-4 py-3">{formatCurrency(gross)}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Gross {formatCurrency(gross)}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${getStatusColor(s.status)}`}
+                    >
+                      {s.status}
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                        Net pay
+                      </p>
+                      <p className="text-lg font-bold text-slate-900">
                         {formatCurrency(s.netPay)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${getStatusColor(s.status)}`}
-                        >
-                          {s.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          href={`/dashboard/my-payslips/${s.id}`}
-                          className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
-                        >
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </ResponsiveTable>
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 opacity-80 group-hover:opacity-100">
+                      <Eye className="h-3.5 w-3.5" />
+                      View
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         )}
-      </div>
+      </section>
 
       <PayslipRequestForm />
 
-      <div>
-        <h2 className="text-sm font-semibold text-slate-800 mb-3">
-          My slip requests
-        </h2>
-        <PayslipRequestList
-          canReview={false}
-          myEmployeeId={myId}
-          rows={await Promise.all(
-            requests.map(async (r) => {
-              const approvedSlips =
-                r.status === "APPROVED"
-                  ? await getRecentPayslipsForEmployee(
-                      myId,
-                      tenant.companyId,
-                      r.monthCount
-                    )
-                  : [];
-              return {
-                id: r.id,
-                monthCount: r.monthCount,
-                reasonType: r.reasonType,
-                reasonText: r.reasonText,
-                status: r.status,
-                reviewNote: r.reviewNote,
-                createdAt: r.createdAt.toISOString(),
-                employeeId: r.employeeId,
-                approvedSlips: approvedSlips.map((s) => ({
-                  id: s.id,
-                  month: s.month,
-                  year: s.year,
-                })),
-              };
-            })
-          )}
-        />
-      </div>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_4px_14px_-10px_rgba(15,23,42,0.12)]">
+        <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
+          <h2 className="text-sm font-semibold text-slate-800">
+            My slip requests
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Official copies after HR approval
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <PayslipRequestList
+            canReview={false}
+            myEmployeeId={myId}
+            rows={requestRows}
+          />
+        </div>
+      </section>
     </div>
   );
 }

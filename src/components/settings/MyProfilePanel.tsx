@@ -24,7 +24,7 @@ import {
   ProfileChangeRequestList,
   type ProfileChangeReqRow,
 } from "./ProfileChangeRequestList";
-import { canSubmitProfileChangeRequest } from "@/lib/profile-change-request";
+import { canSubmitProfileChangeRequest } from "@/lib/profile-change-shared";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-PK", {

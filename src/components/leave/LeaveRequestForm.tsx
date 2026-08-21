@@ -213,12 +213,12 @@ export function LeaveRequestForm({
 
   if (success) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center">
-        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <CheckCircle className="w-9 h-9 text-green-600" />
+      <div className="rounded-2xl border border-sky-100/80 bg-gradient-to-b from-white to-sky-50/40 p-16 text-center shadow-[0_8px_24px_-12px_rgba(14,165,233,0.25),0_1px_0_rgba(255,255,255,0.8)_inset]">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 shadow-sm">
+          <CheckCircle className="h-9 w-9 text-green-600" />
         </div>
         <h2 className="text-lg font-bold text-slate-800">Leave Request Submitted!</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="mt-1 text-sm text-slate-500">
           Balance updated (days reserved while pending HR approval)
         </p>
       </div>
@@ -230,20 +230,22 @@ export function LeaveRequestForm({
       ? MONTHS[selectedBalance.month - 1]
       : MONTHS[new Date().getMonth()];
 
+  const card =
+    "rounded-2xl border border-sky-100/70 bg-gradient-to-b from-white to-sky-50/30 shadow-[0_6px_18px_-10px_rgba(14,165,233,0.28),0_1px_0_rgba(255,255,255,0.95)_inset]";
+  const field =
+    "w-full rounded-xl border border-slate-200/90 bg-white px-4 py-2.5 text-sm shadow-[0_1px_2px_rgba(15,23,42,0.04)] focus:outline-none focus:ring-2 focus:ring-sky-400/50";
+
   return (
-    <form
-      onSubmit={submit}
-      className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5"
-    >
+    <form onSubmit={submit} className={`${card} space-y-5 p-5 sm:p-6`}>
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {hideEmployeeSelect ? (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
-          <p className="text-xs font-medium text-slate-500 mb-0.5">
+        <div className="rounded-xl border border-sky-100 bg-gradient-to-b from-sky-50/80 to-white px-4 py-3 shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_2px_6px_-2px_rgba(14,165,233,0.12)]">
+          <p className="mb-0.5 text-xs font-medium text-slate-500">
             Requesting leave for
           </p>
           <p className="text-sm font-semibold text-slate-800">
@@ -255,14 +257,14 @@ export function LeaveRequestForm({
         </div>
       ) : (
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">
             Employee <span className="text-red-500">*</span>
           </label>
           <select
             value={form.employeeId}
             onChange={(e) => set("employeeId", e.target.value)}
             required
-            className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            className={field}
           >
             <option value="">Select employee</option>
             {employees.map((emp) => (
@@ -274,9 +276,9 @@ export function LeaveRequestForm({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">
             From Date <span className="text-red-500">*</span>
           </label>
           <input
@@ -284,11 +286,11 @@ export function LeaveRequestForm({
             value={form.fromDate}
             onChange={(e) => set("fromDate", e.target.value)}
             required
-            className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={field}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">
             To Date <span className="text-red-500">*</span>
           </label>
           <input
@@ -297,30 +299,30 @@ export function LeaveRequestForm({
             min={form.fromDate}
             onChange={(e) => set("toDate", e.target.value)}
             required
-            className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={field}
           />
         </div>
       </div>
 
       {totalDays > 0 && (
         <div
-          className={`flex items-center gap-3 rounded-xl px-4 py-3 border ${
+          className={`flex items-center gap-3 rounded-xl border px-4 py-3 shadow-[0_2px_8px_-4px_rgba(14,165,233,0.2),inset_0_1px_0_rgba(255,255,255,0.85)] ${
             isLongRequest
-              ? "bg-amber-50 border-amber-300"
-              : "bg-blue-50 border-blue-200"
+              ? "border-amber-200 bg-gradient-to-b from-amber-50 to-white"
+              : "border-sky-100 bg-gradient-to-b from-sky-50 to-white"
           }`}
         >
-          <div className="text-center min-w-[56px]">
+          <div className="min-w-[56px] text-center">
             <p
               className={`text-2xl font-bold ${
-                isLongRequest ? "text-amber-800" : "text-blue-700"
+                isLongRequest ? "text-amber-800" : "text-sky-700"
               }`}
             >
               {totalDays}
             </p>
             <p
               className={`text-xs ${
-                isLongRequest ? "text-amber-700" : "text-blue-600"
+                isLongRequest ? "text-amber-700" : "text-sky-600"
               }`}
             >
               {totalDays === 1 ? "Day" : "Days"} requested
@@ -328,7 +330,7 @@ export function LeaveRequestForm({
           </div>
           <div
             className={`text-sm ${
-              isLongRequest ? "text-amber-900" : "text-blue-700"
+              isLongRequest ? "text-amber-900" : "text-sky-800"
             }`}
           >
             <p className="font-medium">
@@ -337,8 +339,8 @@ export function LeaveRequestForm({
               {isLongRequest ? " · Long leave" : ""}
             </p>
             <p
-              className={`text-xs mt-0.5 ${
-                isLongRequest ? "text-amber-700" : "text-blue-500"
+              className={`mt-0.5 text-xs ${
+                isLongRequest ? "text-amber-700" : "text-sky-600/90"
               }`}
             >
               {isLongRequest
@@ -350,14 +352,14 @@ export function LeaveRequestForm({
       )}
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+        <label className="mb-1.5 block text-sm font-medium text-slate-700">
           Leave Type <span className="text-red-500">*</span>
         </label>
-        <p className="text-xs text-slate-500 mb-2">
+        <p className="mb-2 text-xs text-slate-500">
           Year allowance (not per month). Remaining drops after each request —
           including while pending. Casual/Annual selected by default.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {leaveTypes.map((lt) => {
             const bal = balances[lt.id];
             const selected = form.leaveTypeId === lt.id;
@@ -370,29 +372,29 @@ export function LeaveRequestForm({
                   set("leaveTypeId", lt.id);
                   setError("");
                 }}
-                className={`p-3 rounded-xl border text-left transition-all ${
+                className={`rounded-xl border p-3.5 text-left transition-all ${
                   selected
                     ? longType
-                      ? "border-amber-500 bg-amber-50 ring-2 ring-amber-200"
-                      : "border-blue-600 bg-blue-50 ring-2 ring-blue-200"
+                      ? "border-amber-400 bg-gradient-to-b from-amber-50 to-white shadow-[0_6px_14px_-8px_rgba(217,119,6,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] ring-2 ring-amber-200/80"
+                      : "border-sky-400 bg-gradient-to-b from-sky-50 to-white shadow-[0_6px_14px_-8px_rgba(14,165,233,0.4),inset_0_1px_0_rgba(255,255,255,0.9)] ring-2 ring-sky-200/80"
                     : longType
-                      ? "border-amber-200 bg-amber-50/50 hover:border-amber-400"
-                      : "border-slate-200 hover:border-blue-300"
+                      ? "border-amber-200/80 bg-gradient-to-b from-amber-50/60 to-white shadow-[0_3px_10px_-6px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-amber-300"
+                      : "border-sky-100 bg-gradient-to-b from-white to-sky-50/40 shadow-[0_3px_10px_-6px_rgba(14,165,233,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-sky-300"
                 }`}
               >
                 <div className="flex items-start justify-between gap-1">
                   <p className="text-sm font-semibold text-slate-800">{lt.name}</p>
                   {longType && (
-                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 shrink-0">
+                    <span className="shrink-0 rounded bg-amber-200 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-900">
                       Long
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="mt-0.5 text-xs text-slate-500">
                   {lt.allowedDays}/year · {lt.isPaid ? "Paid" : "Unpaid"}
                 </p>
                 {balanceLoading && !bal ? (
-                  <p className="text-[11px] text-slate-400 mt-1">Loading…</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Loading…</p>
                 ) : bal ? (
                   <div className="mt-1.5 space-y-0.5">
                     <p
@@ -417,8 +419,8 @@ export function LeaveRequestForm({
                 ) : null}
                 {selected && (
                   <p
-                    className={`text-[11px] font-medium mt-1 ${
-                      longType ? "text-amber-700" : "text-blue-600"
+                    className={`mt-1 text-[11px] font-medium ${
+                      longType ? "text-amber-700" : "text-sky-600"
                     }`}
                   >
                     Selected
@@ -430,13 +432,13 @@ export function LeaveRequestForm({
         </div>
         {form.employeeId && form.leaveTypeId && selectedBalance && (
           <div
-            className={`mt-3 rounded-xl px-4 py-2.5 text-sm border ${
+            className={`mt-3 rounded-xl border px-4 py-2.5 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] ${
               isLongLeaveType(
                 selectedType?.name ?? "",
                 selectedType?.allowedDays ?? 0
               )
-                ? "bg-amber-50 border-amber-200 text-amber-900"
-                : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                ? "border-amber-200 bg-gradient-to-b from-amber-50 to-white text-amber-900"
+                : "border-emerald-200 bg-gradient-to-b from-emerald-50 to-white text-emerald-800"
             }`}
           >
             <strong>{selectedBalance.remaining}</strong> days left this year
@@ -456,7 +458,7 @@ export function LeaveRequestForm({
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+        <label className="mb-1.5 block text-sm font-medium text-slate-700">
           Reason <span className="text-red-500">*</span>
         </label>
         <textarea
@@ -465,14 +467,14 @@ export function LeaveRequestForm({
           required
           rows={3}
           placeholder="Briefly describe the reason for leave..."
-          className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+          className={`${field} resize-none`}
         />
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-blue-600 text-white rounded-xl py-3 text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 transition-colors"
+        className="w-full rounded-xl bg-gradient-to-b from-sky-500 to-sky-600 py-3 text-sm font-semibold text-white shadow-[0_6px_14px_-6px_rgba(14,165,233,0.55),inset_0_1px_0_rgba(255,255,255,0.25)] transition hover:from-sky-500 hover:to-sky-700 disabled:opacity-60"
       >
         {loading ? "Submitting..." : "Submit Leave Request"}
       </button>

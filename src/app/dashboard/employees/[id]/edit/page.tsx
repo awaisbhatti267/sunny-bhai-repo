@@ -52,6 +52,9 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
     country: emp.country ?? "",
     bankName: emp.bankName ?? "",
     bankAccount: emp.bankAccount ?? "",
+    avatar: emp.avatar ?? "",
+    cnicFront: emp.cnicFront ?? "",
+    cnicBack: emp.cnicBack ?? "",
   };
 
   return (

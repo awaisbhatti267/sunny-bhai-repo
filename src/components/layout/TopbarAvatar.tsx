@@ -76,7 +76,7 @@ export function TopbarAvatar({ userName, userAvatar }: Props) {
         onClick={() => inputRef.current?.click()}
         disabled={uploading}
         title="Change profile photo"
-        className="group relative w-9 h-9 rounded-xl overflow-hidden flex-shrink-0 bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-sm font-bold shadow-sm ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-70"
+        className="group relative flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-sm font-bold text-white shadow-sm ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-70"
       >
         {avatar ? (
           <Image
@@ -84,10 +84,10 @@ export function TopbarAvatar({ userName, userAvatar }: Props) {
             alt={userName}
             width={36}
             height={36}
-            className="w-full h-full object-cover object-[center_calc(20%+4px)]"
+            className="block h-full w-full object-cover object-center"
           />
         ) : (
-          <span>{getInitials(userName)}</span>
+          <span className="leading-none">{getInitials(userName)}</span>
         )}
         <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
           {uploading ? (

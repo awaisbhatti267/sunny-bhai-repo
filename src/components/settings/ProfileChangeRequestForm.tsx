@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
-import type { ProfileChangeFields } from "@/lib/profile-change-request";
+import type { ProfileChangeFields } from "@/lib/profile-change-shared";
 
 type Defaults = {
   phone: string;

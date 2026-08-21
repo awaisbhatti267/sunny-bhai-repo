@@ -41,12 +41,12 @@ export function PayslipRequestForm() {
   }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
       <div>
         <h3 className="text-sm font-semibold text-slate-800">
           Request official salary slips
         </h3>
-        <p className="text-xs text-slate-500 mt-0.5">
+        <p className="mt-0.5 text-xs text-slate-500">
           Online view only here. For bank / visa / official copies, request 1, 2
           or 3 months with a valid reason. HR approves only if the reason is
           valid.
@@ -54,23 +54,23 @@ export function PayslipRequestForm() {
       </div>
 
       {error && (
-        <div className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+        <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </div>
       )}
       {ok && (
-        <div className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
+        <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {ok}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="text-xs font-medium text-slate-600 block mb-1">
+          <label className="mb-1 block text-xs font-medium text-slate-600">
             Months needed
           </label>
           <select
-            className="form-input text-sm"
+            className="form-input min-h-[44px] text-sm"
             value={form.monthCount}
             onChange={(e) =>
               setForm((f) => ({ ...f, monthCount: Number(e.target.value) }))
@@ -82,11 +82,11 @@ export function PayslipRequestForm() {
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium text-slate-600 block mb-1">
+          <label className="mb-1 block text-xs font-medium text-slate-600">
             Reason type
           </label>
           <select
-            className="form-input text-sm"
+            className="form-input min-h-[44px] text-sm"
             value={form.reasonType}
             onChange={(e) =>
               setForm((f) => ({ ...f, reasonType: e.target.value }))
@@ -102,18 +102,18 @@ export function PayslipRequestForm() {
       </div>
 
       <div>
-        <label className="text-xs font-medium text-slate-600 block mb-1">
+        <label className="mb-1 block text-xs font-medium text-slate-600">
           Valid reason (required — be specific)
         </label>
         <textarea
-          className="form-input text-sm min-h-[88px]"
+          className="form-input min-h-[112px] text-sm"
           placeholder="e.g. Need last 3 months salary slips for house loan at HBL — application ref #12345."
           value={form.reasonText}
           onChange={(e) =>
             setForm((f) => ({ ...f, reasonText: e.target.value }))
           }
         />
-        <p className="text-[11px] text-slate-400 mt-1">
+        <p className="mt-1 text-[11px] text-slate-400">
           Vague reasons may be rejected by HR.
         </p>
       </div>
@@ -122,12 +122,12 @@ export function PayslipRequestForm() {
         type="button"
         disabled={busy || form.reasonText.trim().length < 15}
         onClick={() => void submit()}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-on-primary)] disabled:opacity-50"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-on-primary)] disabled:opacity-50"
       >
         {busy ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
-          <Send className="w-4 h-4" />
+          <Send className="h-4 w-4" />
         )}
         Send request to HR
       </button>

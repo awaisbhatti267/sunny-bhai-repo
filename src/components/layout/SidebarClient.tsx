@@ -67,17 +67,21 @@ type Props = {
   groups: SidebarNavGroup[];
   companyName: string;
   companyLogo?: string | null;
+  userId?: string;
 };
 
 export function SidebarClient({
   groups,
   companyName,
   companyLogo = null,
+  userId,
 }: Props) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const { mobileOpen, closeMobile } = useShellNav();
-  const { byHref: badges } = usePendingInbox();
+  const { unseenByHref: badges, markHrefSeen } = usePendingInbox(
+    userId || "default"
+  );
 
   const initials = companyName
     .split(" ")
@@ -120,27 +124,30 @@ export function SidebarClient({
             collapsed ? "lg:justify-center lg:px-3 px-4" : "px-4"
           )}
         >
-          <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg overflow-hidden bg-white shadow-blue-600/20 ring-1 ring-white/20">
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg shadow-blue-600/20 ring-1 ring-white/20">
             {companyLogo ? (
               <Image
                 src={companyLogo}
                 alt={companyName}
-                width={32}
-                height={32}
-                className="w-full h-full object-contain bg-white p-0.5"
+                width={36}
+                height={36}
+                className="h-full w-full bg-white object-contain p-0.5"
                 unoptimized
               />
             ) : (
-              <span className="text-[var(--brand-on-primary)] font-bold text-xs w-full h-full flex items-center justify-center bg-[var(--brand-primary)]">
+              <span className="flex h-full w-full items-center justify-center bg-[var(--brand-primary)] text-xs font-bold text-[var(--brand-on-primary)]">
                 {initials}
               </span>
             )}
           </div>
           <div className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
-            <p className="font-bold text-sm text-white leading-tight truncate">
+            <p className="truncate text-sm font-bold leading-tight text-white">
               {companyName}
             </p>
-            <p className="text-[10px] text-slate-500 font-medium">Workforce and Project Management</p>
+            <p className="mt-0.5 text-[10px] font-medium leading-snug text-slate-400">
+              <span className="block">Workforce and Project</span>
+              <span className="block">Management</span>
+            </p>
           </div>
           <button
             type="button"
@@ -176,7 +183,10 @@ export function SidebarClient({
                       key={item.href}
                       href={item.href}
                       prefetch={true}
-                      onClick={closeMobile}
+                      onClick={() => {
+                        markHrefSeen(item.href);
+                        closeMobile();
+                      }}
                       title={
                         collapsed
                           ? badge > 0

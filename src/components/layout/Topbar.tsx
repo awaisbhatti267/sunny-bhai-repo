@@ -12,6 +12,7 @@ interface TopbarProps {
   userName?: string;
   userRole?: string;
   userAvatar?: string | null;
+  userId?: string;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -38,6 +39,7 @@ export function Topbar({
   userName = "User",
   userRole = "EMPLOYEE",
   userAvatar,
+  userId,
 }: TopbarProps) {
   const { mobileOpen, toggleMobile } = useShellNav();
 
@@ -59,7 +61,7 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2 ml-auto flex-shrink-0">
-        <NotificationsBell userRole={userRole} />
+        <NotificationsBell userRole={userRole} userId={userId} />
 
         <Link
           href="/dashboard/settings"

@@ -50,11 +50,16 @@ export const RECRUIT_ROLES = [
 export const ADMIN_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "HR"] as const;
 
 /**
- * Who can see / assign ALL company tasks (project board).
- * `HR_MANAGER` kept (unchanged). New role `HR` is intentionally excluded —
- * HR staff see only own/team tasks (like a normal employee / PM by title).
+ * Who can see / assign ALL company tasks on the board (full project view).
+ * Only SUPER_ADMIN. HR / Head of HR do not get the full board.
  */
-export const TASK_MANAGER_ROLES = [
+export const TASK_MANAGER_ROLES = ["SUPER_ADMIN"] as const;
+
+/**
+ * Who may assign a task to ANY active employee (Assign To dropdown).
+ * Board visibility is still limited unless they are SUPER_ADMIN / PM / TL.
+ */
+export const TASK_ASSIGN_ALL_ROLES = [
   "SUPER_ADMIN",
   "HR_MANAGER",
   "DEPT_HEAD",

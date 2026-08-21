@@ -6,7 +6,11 @@ import Image from "next/image";
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, Briefcase, DollarSign, Shield, AlertTriangle } from "lucide-react";
 import { requirePageTenant, employeeTenantWhere } from "@/lib/tenant";
 import { EmployeeDocumentsPanel } from "@/components/employees/EmployeeDocumentsPanel";
-import EmployeeDeleteButton from "@/components/employees/EmployeeDeleteButton";
+import {
+  EmployeeActivateButton,
+  EmployeeDeactivateButton,
+  EmployeePermanentDeleteButton,
+} from "@/components/employees/EmployeeDeleteButton";
 import { EmployeeResetPasswordButton } from "@/components/employees/EmployeeResetPasswordButton";
 import { HR_ROLES, hasAnyRole } from "@/lib/rbac";
 
@@ -36,31 +40,51 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
 
   const presentDays = emp.attendance.filter(a => a.status === "PRESENT" || a.status === "WORK_FROM_HOME").length;
   const totalHours = emp.attendance.reduce((s, a) => s + (a.workHours ?? 0), 0);
+  const isHr = hasAnyRole(tenant.role, HR_ROLES);
+  const isSuperAdmin = tenant.role === "SUPER_ADMIN";
+  const isInactive =
+    emp.status === "INACTIVE" || emp.status === "TERMINATED";
+  const label = `${emp.firstName} ${emp.lastName}`;
 
   return (
     <div className="space-y-5 max-w-6xl">
       {/* Header */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <Link href="/dashboard/employees" className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
           <ArrowLeft className="w-4 h-4 text-slate-500" />
         </Link>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <h1 className="text-xl font-bold text-slate-800">{emp.firstName} {emp.lastName}</h1>
           <p className="text-sm text-slate-500">{emp.empCode} · {emp.position.title} · {emp.department.name}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           <Link href={`/dashboard/employees/${id}/edit`}
             className="flex items-center gap-1.5 text-sm bg-blue-600 text-white rounded-lg px-3 py-2 hover:bg-blue-700">
             <Edit className="w-4 h-4" /> Edit
           </Link>
-          {hasAnyRole(tenant.role, HR_ROLES) && (
+          {isHr && (
             <>
-              <EmployeeResetPasswordButton
-                employeeId={id}
-                employeeLabel={`${emp.firstName} ${emp.lastName}`}
-              />
-              <EmployeeDeleteButton employeeId={id} />
+              {isInactive ? (
+                <EmployeeActivateButton
+                  employeeId={id}
+                  employeeLabel={label}
+                />
+              ) : (
+                <>
+                  <EmployeeResetPasswordButton
+                    employeeId={id}
+                    employeeLabel={label}
+                  />
+                  <EmployeeDeactivateButton employeeId={id} />
+                </>
+              )}
             </>
+          )}
+          {isSuperAdmin && (
+            <EmployeePermanentDeleteButton
+              employeeId={id}
+              employeeLabel={label}
+            />
           )}
         </div>
       </div>

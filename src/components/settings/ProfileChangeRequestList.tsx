@@ -9,7 +9,7 @@ import {
   PROFILE_FIELD_LABELS,
   canReviewProfileRequest,
   type ProfileChangeFields,
-} from "@/lib/profile-change-request";
+} from "@/lib/profile-change-shared";
 
 export type ProfileChangeReqRow = {
   id: string;

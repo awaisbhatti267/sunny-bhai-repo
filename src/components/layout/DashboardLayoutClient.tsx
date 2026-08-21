@@ -67,6 +67,7 @@ export function DashboardLayoutClient({
             groups={groups}
             companyName={session.user.companyName ?? "EmpHCM"}
             companyLogo={session.user.companyLogo ?? null}
+            userId={session.user.id}
           />
         }
         topbar={
@@ -74,6 +75,7 @@ export function DashboardLayoutClient({
             userName={session.user.name ?? "User"}
             userRole={role}
             userAvatar={session.user.avatar}
+            userId={session.user.id}
           />
         }
       >

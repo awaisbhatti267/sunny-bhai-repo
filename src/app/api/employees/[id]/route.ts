@@ -101,6 +101,9 @@ export async function PUT(
       bankName,
       bankAccount,
       systemRole,
+      avatar,
+      cnicFront,
+      cnicBack,
     } = body;
 
     if (departmentId && !(await assertDeptInTenant(departmentId, tenant.companyId))) {
@@ -152,15 +155,22 @@ export async function PUT(
         country: country !== undefined ? country || null : undefined,
         bankName: bankName !== undefined ? bankName || null : undefined,
         bankAccount: bankAccount !== undefined ? bankAccount || null : undefined,
+        avatar: avatar !== undefined ? avatar || null : undefined,
+        cnicFront: cnicFront !== undefined ? cnicFront || null : undefined,
+        cnicBack: cnicBack !== undefined ? cnicBack || null : undefined,
       },
     });
 
-    const userPatch: { name?: string; role?: string } = {};
+    const userPatch: { name?: string; role?: string; avatar?: string | null } =
+      {};
     if (firstName !== undefined || lastName !== undefined) {
       userPatch.name = `${firstName ?? employee.firstName} ${lastName ?? employee.lastName}`;
     }
     if (systemRole) {
       userPatch.role = systemRole;
+    }
+    if (avatar !== undefined) {
+      userPatch.avatar = avatar || null;
     }
     if (Object.keys(userPatch).length > 0) {
       await db.user.update({

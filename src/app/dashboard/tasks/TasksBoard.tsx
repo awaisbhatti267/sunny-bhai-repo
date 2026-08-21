@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import dynamic from "next/dynamic";
 import { AssigneeFilter } from "@/components/tasks/AssigneeFilter";
+import { AdminTaskViewNav } from "@/components/tasks/AdminTaskViewNav";
+import { TeamTaskViewNav } from "@/components/tasks/TeamTaskViewNav";
 import { ExportCSVButton } from "@/components/shared/ExportCSVButton";
 import { employeeTenantWhere, requirePageTenant } from "@/lib/tenant";
 import { resolveTaskAssignContext } from "@/lib/task-scope";
@@ -19,16 +21,93 @@ const KanbanBoard = dynamic(
 
 const PER_COLUMN = 40;
 
+const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: "Super Admin",
+  HR_MANAGER: "HR Manager / Head of HR",
+  HR: "HR",
+  DEPT_HEAD: "Dept. Head",
+  EMPLOYEE: "Employee",
+  RECRUITER: "Recruiter",
+  FINANCE: "Finance",
+};
+
 type Props = {
   assigneeId?: string;
   from?: string;
   to?: string;
+  view?: string;
+  role?: string;
+  departmentId?: string;
+  position?: string;
 };
 
-export async function TasksBoard({ assigneeId, from, to }: Props) {
+export async function TasksBoard({
+  assigneeId,
+  from,
+  to,
+  view,
+  role,
+  departmentId,
+  position,
+}: Props) {
   const tenant = await requirePageTenant();
   const empW = employeeTenantWhere(tenant.companyId);
   const ctx = await resolveTaskAssignContext(tenant);
+  const isAdminNavigator = ctx.scope === "COMPANY";
+  const isTeamNavigator = ctx.scope === "TEAM";
+
+  /** Direct reports + self only (never company-wide, even if assign role is wider). */
+  const teamMemberIds: string[] = isTeamNavigator
+    ? (
+        await db.employee.findMany({
+          where: {
+            status: "ACTIVE",
+            ...empW,
+            OR: [
+              ...(ctx.myEmployeeId ? [{ id: ctx.myEmployeeId }] : []),
+              ...(ctx.myEmployeeId
+                ? [{ managerId: ctx.myEmployeeId }]
+                : []),
+            ],
+          },
+          select: { id: true },
+        })
+      ).map((e) => e.id)
+    : [];
+
+  /** Admin: default mine; filters unlock company / role / dept / employee */
+  const adminBrowse: "mine" | "all" | "role" | "department" | "position" | "employee" =
+    !isAdminNavigator
+      ? "mine"
+      : view === "all"
+        ? "all"
+        : view === "role" && role
+          ? "role"
+          : view === "department" && departmentId
+            ? "department"
+            : view === "position" && position === "intern"
+              ? "position"
+              : view === "employee" && assigneeId
+                ? "employee"
+                : assigneeId
+                  ? "employee"
+                  : "mine";
+
+  /**
+   * PM / TL: default mine; view=team = all under them;
+   * view=employee + assigneeId = that report's board (must be in team).
+   */
+  const teamBrowse: "mine" | "team" | "employee" = !isTeamNavigator
+    ? "mine"
+    : view === "team"
+      ? "team"
+      : view === "employee" &&
+          assigneeId &&
+          teamMemberIds.includes(assigneeId)
+        ? "employee"
+        : assigneeId && teamMemberIds.includes(assigneeId)
+          ? "employee"
+          : "mine";
 
   const dr =
     from || to
@@ -44,37 +123,94 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
         }
       : undefined;
 
-  const scopeWhere: Prisma.TaskWhereInput =
-    ctx.scope === "COMPANY"
-      ? { assignee: empW }
-      : ctx.scope === "TEAM" && ctx.myEmployeeId
-        ? {
-            OR: [
-              { assigneeId: { in: ctx.assignableIds } },
-              { assignedById: ctx.myEmployeeId },
-            ],
-          }
-        : ctx.myEmployeeId
-          ? {
-              OR: [
-                { assigneeId: ctx.myEmployeeId },
-                { assignedById: ctx.myEmployeeId },
-              ],
-            }
-          : { id: "__none__" };
+  const myTaskWhere: Prisma.TaskWhereInput = ctx.myEmployeeId
+    ? {
+        OR: [
+          { assigneeId: ctx.myEmployeeId },
+          { assignedById: ctx.myEmployeeId },
+        ],
+      }
+    : { id: "__none__" };
 
-  const filterAssigneeIds =
-    ctx.scope === "COMPANY"
-      ? null
+  const teamAllWhere: Prisma.TaskWhereInput =
+    ctx.myEmployeeId
+      ? {
+          OR: [
+            { assigneeId: { in: teamMemberIds } },
+            { assignedById: ctx.myEmployeeId },
+          ],
+        }
+      : { id: "__none__" };
+
+  let scopeWhere: Prisma.TaskWhereInput;
+  if (isAdminNavigator) {
+    scopeWhere =
+      adminBrowse === "all"
+        ? { assignee: empW }
+        : adminBrowse === "mine"
+          ? myTaskWhere
+          : { assignee: empW };
+  } else if (isTeamNavigator) {
+    scopeWhere =
+      teamBrowse === "team"
+        ? teamAllWhere
+        : teamBrowse === "employee"
+          ? { assignee: empW }
+          : myTaskWhere;
+  } else {
+    scopeWhere = ctx.myEmployeeId ? myTaskWhere : { id: "__none__" };
+  }
+
+  const filterAssigneeIds = isAdminNavigator
+    ? null
+    : isTeamNavigator
+      ? teamMemberIds
       : ctx.assignableIds;
+
+  const adminSlice: Prisma.TaskWhereInput =
+    isAdminNavigator && adminBrowse === "role"
+      ? { assignee: { user: { role } } }
+      : isAdminNavigator && adminBrowse === "department"
+        ? { assignee: { departmentId } }
+        : isAdminNavigator && adminBrowse === "position"
+          ? {
+              assignee: {
+                position: {
+                  title: { contains: "intern", mode: "insensitive" },
+                },
+              },
+            }
+          : {};
+
+  let resolvedAssigneeId: string | undefined;
+  if (isAdminNavigator) {
+    if (adminBrowse === "employee" && assigneeId) {
+      resolvedAssigneeId = assigneeId;
+    } else if (
+      adminBrowse === "all" ||
+      adminBrowse === "role" ||
+      adminBrowse === "department" ||
+      adminBrowse === "position"
+    ) {
+      resolvedAssigneeId = assigneeId;
+    }
+  } else if (isTeamNavigator) {
+    if (teamBrowse === "employee" && assigneeId) {
+      resolvedAssigneeId = assigneeId;
+    }
+  } else {
+    resolvedAssigneeId = assigneeId;
+  }
 
   const baseWhere: Prisma.TaskWhereInput = {
     ...scopeWhere,
-    ...(assigneeId
+    ...adminSlice,
+    ...(resolvedAssigneeId
       ? {
           assigneeId:
-            !filterAssigneeIds || filterAssigneeIds.includes(assigneeId)
-              ? assigneeId
+            !filterAssigneeIds ||
+            filterAssigneeIds.includes(resolvedAssigneeId)
+              ? resolvedAssigneeId
               : "__none__",
         }
       : {}),
@@ -109,8 +245,18 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
     _count: { select: { comments: true } },
   } as const;
 
-  // Trimmed: 1 list + groupBy + overdue + employees (was 8 queries)
-  const [tasks, employees, statusGroups, overdue] = await Promise.all([
+  const needTeamEmployees = isTeamNavigator;
+  const needAdminExtras = isAdminNavigator;
+
+  const [
+    tasks,
+    employees,
+    statusGroups,
+    overdue,
+    departments,
+    adminEmployees,
+    teamEmployees,
+  ] = await Promise.all([
     db.task.findMany({
       where: {
         ...baseWhere,
@@ -128,8 +274,19 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
       where: {
         status: "ACTIVE",
         ...empW,
-        ...(filterAssigneeIds
-          ? { id: { in: filterAssigneeIds } }
+        ...(filterAssigneeIds ? { id: { in: filterAssigneeIds } } : {}),
+        ...(isAdminNavigator && adminBrowse === "department" && departmentId
+          ? { departmentId }
+          : {}),
+        ...(isAdminNavigator && adminBrowse === "role" && role
+          ? { user: { role } }
+          : {}),
+        ...(isAdminNavigator && adminBrowse === "position"
+          ? {
+              position: {
+                title: { contains: "intern", mode: "insensitive" },
+              },
+            }
           : {}),
       },
       select: { id: true, firstName: true, lastName: true },
@@ -147,6 +304,47 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
         status: { notIn: ["DONE", "CANCELLED"] },
       },
     }),
+    needAdminExtras
+      ? db.department.findMany({
+          where: { companyId: tenant.companyId },
+          select: { id: true, name: true, code: true },
+          orderBy: { name: "asc" },
+        })
+      : Promise.resolve([]),
+    needAdminExtras
+      ? db.employee.findMany({
+          where: { status: "ACTIVE", ...empW },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            empCode: true,
+            departmentId: true,
+            department: { select: { name: true } },
+            position: { select: { title: true } },
+            user: { select: { role: true } },
+          },
+          orderBy: { firstName: "asc" },
+          take: 500,
+        })
+      : Promise.resolve([]),
+    needTeamEmployees
+      ? db.employee.findMany({
+          where: {
+            status: "ACTIVE",
+            id: { in: teamMemberIds },
+            ...empW,
+          },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            empCode: true,
+            position: { select: { title: true } },
+          },
+          orderBy: { firstName: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   const columns = {
@@ -163,7 +361,6 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
     }
   }
 
-  // DONE prefers recently completed
   columns.DONE.sort((a, b) => {
     const ac = a.completedAt?.getTime() ?? 0;
     const bc = b.completedAt?.getTime() ?? 0;
@@ -178,20 +375,91 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
   const doneCount = countByStatus["DONE"] ?? 0;
   const total = statusGroups.reduce((sum, g) => sum + g._count._all, 0);
 
+  let activeLabel = "My tasks";
+  if (isAdminNavigator) {
+    if (adminBrowse === "all") activeLabel = "All company";
+    else if (adminBrowse === "role" && role)
+      activeLabel = ROLE_LABELS[role] ?? role;
+    else if (adminBrowse === "department" && departmentId)
+      activeLabel =
+        departments.find((d) => d.id === departmentId)?.name ?? "Department";
+    else if (adminBrowse === "position") activeLabel = "Intern";
+    else if (adminBrowse === "employee" && resolvedAssigneeId) {
+      const emp = adminEmployees.find((e) => e.id === resolvedAssigneeId);
+      activeLabel = emp
+        ? `${emp.firstName} ${emp.lastName}`
+        : "Employee";
+    } else activeLabel = "My tasks";
+  } else if (isTeamNavigator) {
+    if (teamBrowse === "team") activeLabel = "All team";
+    else if (teamBrowse === "employee" && resolvedAssigneeId) {
+      const emp = teamEmployees.find((e) => e.id === resolvedAssigneeId);
+      activeLabel = emp
+        ? `${emp.firstName} ${emp.lastName}`
+        : "Team member";
+    } else activeLabel = "My tasks";
+  }
+
+  const subtitlePrefix = isAdminNavigator
+    ? adminBrowse === "mine"
+      ? "Your tasks · "
+      : `${activeLabel} · `
+    : isTeamNavigator
+      ? teamBrowse === "mine"
+        ? "Your tasks · "
+        : `${activeLabel} · `
+      : "Your tasks · ";
+
   return (
     <>
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Task Board</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {ctx.scope === "TEAM"
-              ? "Your team tasks · "
-              : ctx.scope === "SELF"
-                ? "Your tasks · "
-                : ""}
+          {isAdminNavigator ? (
+            <AdminTaskViewNav
+              departments={departments}
+              employees={adminEmployees.map((e) => ({
+                id: e.id,
+                firstName: e.firstName,
+                lastName: e.lastName,
+                empCode: e.empCode,
+                departmentId: e.departmentId,
+                departmentName: e.department.name,
+                positionTitle: e.position.title,
+                role: e.user?.role ?? "EMPLOYEE",
+              }))}
+              from={from}
+              to={to}
+              activeLabel={activeLabel}
+              view={view}
+              role={role}
+              departmentId={departmentId}
+              position={position}
+              assigneeId={resolvedAssigneeId}
+            />
+          ) : isTeamNavigator ? (
+            <TeamTaskViewNav
+              teamEmployees={teamEmployees.map((e) => ({
+                id: e.id,
+                firstName: e.firstName,
+                lastName: e.lastName,
+                empCode: e.empCode,
+                positionTitle: e.position.title,
+              }))}
+              myEmployeeId={ctx.myEmployeeId}
+              from={from}
+              to={to}
+              activeLabel={activeLabel}
+              view={view}
+              assigneeId={resolvedAssigneeId}
+            />
+          ) : (
+            <h1 className="text-xl font-bold text-slate-800">Task Board</h1>
+          )}
+          <p className="mt-0.5 text-sm text-slate-500">
+            {subtitlePrefix}
             {total} tasks ·{" "}
             {overdue > 0 && (
-              <span className="text-red-500 font-semibold">
+              <span className="font-semibold text-red-500">
                 {overdue} overdue ·{" "}
               </span>
             )}
@@ -199,27 +467,33 @@ export async function TasksBoard({ assigneeId, from, to }: Props) {
             <span className="text-slate-400"> · up to {PER_COLUMN}/column</span>
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           {(ctx.scope === "COMPANY" || ctx.scope === "TEAM") && (
             <Link
               href="/dashboard/tasks/daily"
-              className="flex items-center gap-1.5 text-sm border border-sky-200 bg-sky-50 text-sky-800 rounded-xl px-4 py-2 hover:bg-sky-100 font-medium"
+              className="flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100"
             >
               Daily Cards
             </Link>
           )}
           <AssigneeFilter
             employees={employees}
-            value={assigneeId ?? ""}
+            value={resolvedAssigneeId ?? ""}
             from={from}
             to={to}
+            extraParams={{
+              ...(view ? { view } : {}),
+              ...(role ? { role } : {}),
+              ...(departmentId ? { departmentId } : {}),
+              ...(position ? { position } : {}),
+            }}
           />
           <ExportCSVButton module="tasks" from={from} to={to} />
           <Link
             href="/dashboard/tasks/new"
-            className="flex items-center gap-1.5 text-sm bg-blue-600 text-white rounded-xl px-4 py-2 hover:bg-blue-700 font-medium shadow-sm shadow-blue-200"
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-blue-200 hover:bg-blue-700"
           >
-            <Plus className="w-4 h-4" /> New Task
+            <Plus className="h-4 w-4" /> New Task
           </Link>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { TASK_MANAGER_ROLES } from "@/lib/rbac";
+import { TASK_ASSIGN_ALL_ROLES, TASK_MANAGER_ROLES } from "@/lib/rbac";
 import type { TenantContext } from "@/lib/tenant";
 import { employeeTenantWhere } from "@/lib/tenant";
 
@@ -24,6 +24,7 @@ export function isTeamLeadOrProjectManagerTitle(
 }
 
 export type TaskAssignContext = {
+  /** What tasks appear on the board / list. */
   scope: TaskAssignScope;
   myEmployeeId: string | null;
   /** Employees this user may put in Assign To (includes self when present). */
@@ -33,11 +34,17 @@ export type TaskAssignContext = {
 };
 
 /**
- * Resolve who the current user can assign tasks to.
- * - SUPER_ADMIN / HR_MANAGER / DEPT_HEAD → company-wide
- * - New role `HR` → NOT company-wide (self / team like employee or PM by title)
- * - Employee with Team Leader / Project Manager title → self + direct reports
- * - Other employees → self only
+ * Resolve task board visibility + who can be assigned.
+ *
+ * View (scope):
+ * - SUPER_ADMIN → company-wide board
+ * - Project Manager / Team Leader (position) → self + direct reports (+ assigned by me)
+ * - Everyone else (incl. HR / HR_MANAGER / DEPT_HEAD) → self + tasks they assigned
+ *
+ * Assign (assignableIds):
+ * - SUPER_ADMIN / HR_MANAGER / DEPT_HEAD → any active employee
+ * - Project Manager / Team Leader → self + direct reports
+ * - Others → self only
  */
 export async function resolveTaskAssignContext(
   tenant: TenantContext & { companyId: string }
@@ -50,21 +57,43 @@ export async function resolveTaskAssignContext(
     },
   });
 
-  if (
-    TASK_MANAGER_ROLES.includes(
-      tenant.role as (typeof TASK_MANAGER_ROLES)[number]
-    )
-  ) {
-    const all = await db.employee.findMany({
+  const title = me?.position?.title ?? null;
+  const isLead = isTeamLeadOrProjectManagerTitle(title);
+  const canViewCompany = TASK_MANAGER_ROLES.includes(
+    tenant.role as (typeof TASK_MANAGER_ROLES)[number]
+  );
+  const canAssignAll = TASK_ASSIGN_ALL_ROLES.includes(
+    tenant.role as (typeof TASK_ASSIGN_ALL_ROLES)[number]
+  );
+
+  const allActive = async () => {
+    const rows = await db.employee.findMany({
       where: { status: "ACTIVE", ...employeeTenantWhere(tenant.companyId) },
       select: { id: true },
     });
+    return rows.map((e) => e.id);
+  };
+
+  const teamIds = async (managerId: string) => {
+    const reports = await db.employee.findMany({
+      where: {
+        status: "ACTIVE",
+        managerId,
+        ...employeeTenantWhere(tenant.companyId),
+      },
+      select: { id: true },
+    });
+    return Array.from(new Set<string>([managerId, ...reports.map((r) => r.id)]));
+  };
+
+  // --- Board visibility ---
+  if (canViewCompany) {
     return {
       scope: "COMPANY",
       myEmployeeId: me?.id ?? null,
-      assignableIds: all.map((e) => e.id),
-      isTeamLeadOrPm: false,
-      positionTitle: me?.position?.title ?? null,
+      assignableIds: await allActive(),
+      isTeamLeadOrPm: isLead,
+      positionTitle: title,
     };
   }
 
@@ -72,38 +101,29 @@ export async function resolveTaskAssignContext(
     return {
       scope: "SELF",
       myEmployeeId: null,
-      assignableIds: [],
+      assignableIds: canAssignAll ? await allActive() : [],
       isTeamLeadOrPm: false,
       positionTitle: null,
     };
   }
 
-  const title = me.position?.title ?? null;
-  const isLead = isTeamLeadOrProjectManagerTitle(title);
-
   if (isLead) {
-    const reports = await db.employee.findMany({
-      where: {
-        status: "ACTIVE",
-        managerId: me.id,
-        ...employeeTenantWhere(tenant.companyId),
-      },
-      select: { id: true },
-    });
-    const ids = new Set<string>([me.id, ...reports.map((r) => r.id)]);
+    const ids = await teamIds(me.id);
     return {
       scope: "TEAM",
       myEmployeeId: me.id,
-      assignableIds: Array.from(ids),
+      // HR Manager who is also PM still assigns company-wide if role allows
+      assignableIds: canAssignAll ? await allActive() : ids,
       isTeamLeadOrPm: true,
       positionTitle: title,
     };
   }
 
+  // HR Manager / Dept. Head: assign anyone, but board = own + assigned-by-me only
   return {
     scope: "SELF",
     myEmployeeId: me.id,
-    assignableIds: [me.id],
+    assignableIds: canAssignAll ? await allActive() : [me.id],
     isTeamLeadOrPm: false,
     positionTitle: title,
   };
