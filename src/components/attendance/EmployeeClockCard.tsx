@@ -15,8 +15,7 @@ type Props = {
 };
 
 function nowTime() {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return new Date().toISOString();
 }
 
 function formatDuration(totalSeconds: number) {
@@ -62,10 +61,7 @@ export function EmployeeClockCard({
         status?: string;
       } | null;
     }) => {
-      const secs =
-        data.sessionSeconds ??
-        data.activeSeconds ??
-        0;
+      const secs = data.spanSeconds ?? data.sessionSeconds ?? data.activeSeconds ?? 0;
       setSessionSeconds(secs);
       sessionBaseRef.current = secs;
       sessionBaseAtRef.current = Date.now();
@@ -100,6 +96,7 @@ export function EmployeeClockCard({
     const res = await apiFetch<{
       sessionSeconds?: number;
       activeSeconds?: number;
+      spanSeconds?: number | null;
       tracking?: boolean;
       paused?: boolean;
       attendance?: {
@@ -126,6 +123,7 @@ export function EmployeeClockCard({
       const res = await apiFetch<{
         sessionSeconds?: number;
         activeSeconds?: number;
+        spanSeconds?: number | null;
         tracking?: boolean;
         pausedState?: boolean;
         paused?: boolean;
@@ -136,6 +134,7 @@ export function EmployeeClockCard({
       if (!res.ok || !res.data) return;
       applyPresence({
         sessionSeconds: res.data.sessionSeconds ?? res.data.activeSeconds,
+        spanSeconds: res.data.spanSeconds,
         tracking: res.data.tracking,
         paused: res.data.pausedState ?? res.data.paused,
       });
@@ -184,7 +183,7 @@ export function EmployeeClockCard({
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (!checkInRef.current || checkOut || !tracking) return;
+      if (!checkInRef.current || checkOut) return;
       const elapsed = Math.floor(
         (Date.now() - sessionBaseAtRef.current) / 1000
       );
@@ -208,9 +207,7 @@ export function EmployeeClockCard({
         : {
             employeeId,
             date: sessionDateRef.current,
-            checkIn: checkIn
-              ? new Date(checkIn).toTimeString().slice(0, 5)
-              : time,
+            checkIn: checkIn || time,
             checkOut: time,
             status: status || "PRESENT",
           };
@@ -225,7 +222,7 @@ export function EmployeeClockCard({
       return;
     }
     if (mode === "in") {
-      const ci = new Date().toISOString();
+      const ci = time;
       setCheckIn(ci);
       checkInRef.current = ci;
       setCheckOut(null);
@@ -318,6 +315,7 @@ export function EmployeeClockCard({
                 ? new Date(checkIn).toLocaleTimeString("en-PK", {
                     hour: "2-digit",
                     minute: "2-digit",
+                    second: "2-digit",
                   })
                 : "—"}
             </p>
@@ -331,6 +329,7 @@ export function EmployeeClockCard({
                 ? new Date(checkOut).toLocaleTimeString("en-PK", {
                     hour: "2-digit",
                     minute: "2-digit",
+                    second: "2-digit",
                   })
                 : "—"}
             </p>

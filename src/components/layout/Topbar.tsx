@@ -77,7 +77,11 @@ export function Topbar({
         <div className="flex items-center gap-2">
           <TopbarAvatar userName={userName} userAvatar={userAvatar} />
 
-          <div className="hidden sm:block min-w-0">
+          <Link
+            href="/dashboard/profile"
+            className="hidden sm:block min-w-0 rounded-lg px-2 py-1 hover:bg-slate-50"
+            title="My Profile"
+          >
             <p className="text-sm font-semibold text-slate-800 leading-tight truncate max-w-28 lg:max-w-32">
               {userName}
             </p>
@@ -86,7 +90,7 @@ export function Topbar({
             >
               {ROLE_LABELS[userRole] ?? userRole}
             </span>
-          </div>
+          </Link>
 
           <form action={logoutAction}>
             <button
