@@ -71,20 +71,6 @@ export async function DashboardStats({
   const statCards = employeeView
     ? [
         {
-          label: "Total Employees",
-          value: s.totalEmployees,
-          icon: Users,
-          color: "bg-blue-500",
-          href: "/dashboard",
-        },
-        {
-          label: "Active Today",
-          value: s.todayAttendance,
-          icon: Clock,
-          color: "bg-green-500",
-          href: "/dashboard/attendance",
-        },
-        {
           label: "My Leave Hub",
           value: s.pendingLeaves,
           icon: Calendar,
@@ -299,7 +285,7 @@ export async function DashboardStats({
 
       <div
         className={`grid grid-cols-2 md:grid-cols-3 gap-4 ${
-          employeeView ? "lg:grid-cols-6" : "lg:grid-cols-4"
+          employeeView ? "lg:grid-cols-4" : "lg:grid-cols-4"
         }`}
       >
         {statCards.map((card) => (
@@ -497,9 +483,18 @@ export async function DashboardFeed({
           targetDepartment: { select: { name: true } },
         },
       }),
-      isHr
+      isHr || employeeView
         ? db.alert.findMany({
-            where: { ...co },
+            where: {
+              ...co,
+              ...(employeeView
+                ? {
+                    isSent: false,
+                    scheduledAt: { gte: startOfToday },
+                    ...alertAudienceFilter,
+                  }
+                : {}),
+            },
             orderBy: { scheduledAt: "desc" },
             take: 5,
             select: {
@@ -653,9 +648,11 @@ export async function DashboardFeed({
                       }}
                     />
                   </div>
-                  <div className="w-8 text-xs text-slate-600 font-bold text-right">
-                    {dep._count.employees}
-                  </div>
+                  {!employeeView && (
+                    <div className="w-8 text-xs text-slate-600 font-bold text-right">
+                      {dep._count.employees}
+                    </div>
+                  )}
                 </div>
               ))
             )}
@@ -739,25 +736,27 @@ export async function DashboardFeed({
           </div>
         </div>
 
-        {isHr && (
+        {(isHr || employeeView) && (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="font-semibold text-slate-800 text-sm flex items-center gap-1.5">
                 <Bell className="w-3.5 h-3.5 text-slate-500" />
                 Alerts
               </h3>
-              <Link
-                href="/dashboard/alerts"
-                className="text-xs text-blue-600 hover:underline flex items-center gap-0.5"
-              >
-                Manage <ArrowRight className="w-3 h-3" />
-              </Link>
+              {isHr && (
+                <Link
+                  href="/dashboard/alerts"
+                  className="text-xs text-blue-600 hover:underline flex items-center gap-0.5"
+                >
+                  Manage <ArrowRight className="w-3 h-3" />
+                </Link>
+              )}
             </div>
             <div className="divide-y divide-slate-100">
               {hrAlerts.map((alert) => (
                 <Link
                   key={alert.id}
-                  href="/dashboard/alerts"
+                  href={isHr ? "/dashboard/alerts" : "/dashboard"}
                   className="flex items-center gap-2 px-5 py-3 hover:bg-slate-50 transition-colors"
                 >
                   <span className="text-base">
@@ -795,12 +794,14 @@ export async function DashboardFeed({
               {hrAlerts.length === 0 && (
                 <div className="px-5 py-5 text-center space-y-2">
                   <p className="text-xs text-slate-400">No alerts yet</p>
-                  <Link
-                    href="/dashboard/alerts/new"
-                    className="inline-flex text-xs font-medium text-blue-600 hover:underline"
-                  >
-                    Create alert
-                  </Link>
+                  {isHr && (
+                    <Link
+                      href="/dashboard/alerts/new"
+                      className="inline-flex text-xs font-medium text-blue-600 hover:underline"
+                    >
+                      Create alert
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
