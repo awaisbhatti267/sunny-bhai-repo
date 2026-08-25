@@ -1,0 +1,182 @@
+import { db } from "@/lib/db";
+import {
+  APPROVER_ROLES,
+  apiError,
+  requireSelfOrRoles,
+  requireTenant,
+} from "@/lib/api-auth";
+import { assertEmployeeInTenant, getCompanyForTenant } from "@/lib/tenant";
+import {
+  calcOvertime,
+  hasApprovedLeaveOnDate,
+  isLateCheckIn,
+} from "@/lib/hr-rules";
+import {
+  finalizePresenceOnCheckOut,
+  startPresenceOnCheckIn,
+} from "@/lib/attendance-presence";
+import { parseBody, serverError } from "@/lib/validate";
+import { parseLocalDateKey, toLocalDateKey } from "@/lib/dates";
+import { attendanceCreateSchema } from "@/lib/validators";
+
+function combineDateTime(
+  dateInput: string | Date,
+  time?: string | null
+): Date | null {
+  if (!time) return null;
+  if (time.includes("T") || time.length > 10) {
+    const d = new Date(time);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(dateInput);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  const t = time.length === 5 ? `${time}:00` : time;
+  const combined = new Date(`${y}-${m}-${day}T${t}`);
+  return Number.isNaN(combined.getTime()) ? null : combined;
+}
+
+export async function POST(req: Request) {
+  const { tenant, error } = await requireTenant();
+  if (error) return error;
+
+  try {
+    const parsed = await parseBody(req, attendanceCreateSchema);
+    if (!parsed.ok) return parsed.error;
+    const { employeeId, date, checkIn, checkOut, status, notes } = parsed.data;
+
+    if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
+      return apiError("Employee not found in your company", 403, "FORBIDDEN");
+    }
+
+    const selfErr = await requireSelfOrRoles(tenant, employeeId, [
+      ...APPROVER_ROLES,
+    ]);
+    if (selfErr) return selfErr;
+
+    const day =
+      typeof date === "string"
+        ? parseLocalDateKey(date)
+        : parseLocalDateKey(toLocalDateKey(date));
+
+    if (await hasApprovedLeaveOnDate(employeeId, day)) {
+      return apiError(
+        "Cannot mark attendance: employee has approved leave on this date",
+        409,
+        "CONFLICT"
+      );
+    }
+
+    const company = await getCompanyForTenant(tenant.companyId);
+    const workingHours = company?.workingHours ?? 8;
+
+    let workHours: number | null = null;
+    let overtime: number | null = null;
+    let spanHours: number | null = null;
+    let finalStatus = status || "PRESENT";
+
+    const checkInDate = combineDateTime(day, checkIn);
+    const checkOutDate = combineDateTime(day, checkOut);
+
+    const me = await db.employee.findFirst({
+      where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
+      select: { id: true },
+    });
+    const isSelf = me?.id === employeeId;
+
+    if (isSelf && checkInDate && !checkOutDate) {
+      const openSession = await db.attendance.findFirst({
+        where: {
+          employeeId,
+          companyId: tenant.companyId,
+          checkIn: { not: null },
+          checkOut: null,
+        },
+      });
+      if (openSession) {
+        return apiError(
+          "Already checked in. Clock out before checking in again.",
+          409,
+          "CONFLICT"
+        );
+      }
+    }
+
+    if (checkInDate && checkOutDate) {
+      spanHours =
+        (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
+      workHours = spanHours;
+      overtime = calcOvertime(workHours, workingHours);
+    }
+
+    if (checkInDate && isLateCheckIn(checkInDate) && finalStatus === "PRESENT") {
+      finalStatus = "LATE";
+    }
+
+    const attendance = await db.attendance.upsert({
+      where: { employeeId_date: { employeeId, date: day } },
+      create: {
+        employeeId,
+        companyId: tenant.companyId,
+        date: day,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        workHours,
+        spanHours,
+        overtime,
+        status: finalStatus,
+        notes: notes || null,
+      },
+      update: {
+        companyId: tenant.companyId,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+        workHours,
+        spanHours,
+        overtime,
+        status: finalStatus,
+        notes: notes || null,
+      },
+    });
+
+    if (isSelf && checkInDate && !checkOutDate) {
+      await startPresenceOnCheckIn({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+      });
+    }
+
+    if (isSelf && checkInDate && checkOutDate) {
+      await finalizePresenceOnCheckOut({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+      });
+
+      const { syncOvertimeFromAttendance } = await import(
+        "@/lib/payroll-engine/sync-overtime"
+      );
+      await syncOvertimeFromAttendance({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+        checkIn: checkInDate,
+        checkOut: checkOutDate,
+      });
+    }
+
+    const fresh = await db.attendance.findUnique({
+      where: { id: attendance.id },
+    });
+
+    const { revalidateModule } = await import("@/lib/revalidate");
+    revalidateModule("attendance");
+    return Response.json({ success: true, attendance: fresh ?? attendance });
+  } catch (err) {
+    return serverError("attendance", err, "Failed to mark attendance");
+  }
+}

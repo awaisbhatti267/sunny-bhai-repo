@@ -1,0 +1,1875 @@
+{
+  "generatedAt": "2026-08-13T09:38:04.871Z",
+  "results": [
+    {
+      "id": "DB-SCHEMA-001",
+      "name": "Prisma schema file exists and is non-empty",
+      "area": "Schema",
+      "status": "PASS",
+      "expected": "schema.prisma present with models",
+      "actual": "34812 chars"
+    },
+    {
+      "id": "DB-MIG-001",
+      "name": "Prisma migrations directory exists (versioned migrations)",
+      "area": "Migrations",
+      "status": "FAIL",
+      "severity": "HIGH",
+      "expected": "prisma/migrations with SQL history",
+      "actual": "NO migrations dir — project uses db push only",
+      "suggestedFix": "Adopt prisma migrate for reproducible environments; keep db push for prototypes only"
+    },
+    {
+      "id": "DB-TBL-S-Company",
+      "name": "Schema declares model Company",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Company",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-User",
+      "name": "Schema declares model User",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model User",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Department",
+      "name": "Schema declares model Department",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Department",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Position",
+      "name": "Schema declares model Position",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Position",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Employee",
+      "name": "Schema declares model Employee",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Employee",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-EmergencyContact",
+      "name": "Schema declares model EmergencyContact",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model EmergencyContact",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-EmployeeDocument",
+      "name": "Schema declares model EmployeeDocument",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model EmployeeDocument",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-LeaveType",
+      "name": "Schema declares model LeaveType",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model LeaveType",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-LeaveRequest",
+      "name": "Schema declares model LeaveRequest",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model LeaveRequest",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Attendance",
+      "name": "Schema declares model Attendance",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Attendance",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-AttendanceRegularizationRequest",
+      "name": "Schema declares model AttendanceRegularizationRequest",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model AttendanceRegularizationRequest",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-PhysicalAttendance",
+      "name": "Schema declares model PhysicalAttendance",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model PhysicalAttendance",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-BiometricDevice",
+      "name": "Schema declares model BiometricDevice",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model BiometricDevice",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-BiometricPunch",
+      "name": "Schema declares model BiometricPunch",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model BiometricPunch",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-AttendancePresenceSegment",
+      "name": "Schema declares model AttendancePresenceSegment",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model AttendancePresenceSegment",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-PayrollRecord",
+      "name": "Schema declares model PayrollRecord",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model PayrollRecord",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-PayslipRequest",
+      "name": "Schema declares model PayslipRequest",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model PayslipRequest",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-ProfileChangeRequest",
+      "name": "Schema declares model ProfileChangeRequest",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model ProfileChangeRequest",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-JobPosting",
+      "name": "Schema declares model JobPosting",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model JobPosting",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-OnboardingChecklist",
+      "name": "Schema declares model OnboardingChecklist",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model OnboardingChecklist",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Application",
+      "name": "Schema declares model Application",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Application",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Interview",
+      "name": "Schema declares model Interview",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Interview",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-PerformanceReview",
+      "name": "Schema declares model PerformanceReview",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model PerformanceReview",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-TrainingCourse",
+      "name": "Schema declares model TrainingCourse",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model TrainingCourse",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-EmployeeTraining",
+      "name": "Schema declares model EmployeeTraining",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model EmployeeTraining",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-ExpenseClaim",
+      "name": "Schema declares model ExpenseClaim",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model ExpenseClaim",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Ticket",
+      "name": "Schema declares model Ticket",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Ticket",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-TicketComment",
+      "name": "Schema declares model TicketComment",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model TicketComment",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-TravelRequest",
+      "name": "Schema declares model TravelRequest",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model TravelRequest",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-HRLetter",
+      "name": "Schema declares model HRLetter",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model HRLetter",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-ExitRecord",
+      "name": "Schema declares model ExitRecord",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model ExitRecord",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Holiday",
+      "name": "Schema declares model Holiday",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Holiday",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-ManpowerPlan",
+      "name": "Schema declares model ManpowerPlan",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model ManpowerPlan",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-NotificationPref",
+      "name": "Schema declares model NotificationPref",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model NotificationPref",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Alert",
+      "name": "Schema declares model Alert",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Alert",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-Task",
+      "name": "Schema declares model Task",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model Task",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-TaskComment",
+      "name": "Schema declares model TaskComment",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model TaskComment",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-TaskSubmission",
+      "name": "Schema declares model TaskSubmission",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model TaskSubmission",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-LetterTemplate",
+      "name": "Schema declares model LetterTemplate",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model LetterTemplate",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-CommunityChannel",
+      "name": "Schema declares model CommunityChannel",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model CommunityChannel",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-CommunityChannelMember",
+      "name": "Schema declares model CommunityChannelMember",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model CommunityChannelMember",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-CommunityMessage",
+      "name": "Schema declares model CommunityMessage",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model CommunityMessage",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-DirectConversation",
+      "name": "Schema declares model DirectConversation",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model DirectConversation",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-DirectConversationMember",
+      "name": "Schema declares model DirectConversationMember",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model DirectConversationMember",
+      "actual": "present"
+    },
+    {
+      "id": "DB-TBL-S-DirectMessage",
+      "name": "Schema declares model DirectMessage",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "model DirectMessage",
+      "actual": "present"
+    },
+    {
+      "id": "DB-UQ-S-USER-EMAIL",
+      "name": "User.email is @unique",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-EMP-CODE",
+      "name": "Employee.empCode is @unique",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-EMP-EMAIL",
+      "name": "Employee.email is @unique",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-ATTENDANCE",
+      "name": "Attendance unique (employeeId, date)",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-PHYSICAL",
+      "name": "PhysicalAttendance unique (employeeId, date)",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-DEVICE",
+      "name": "BiometricDevice unique (companyId, serialNumber)",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-PAYROLL",
+      "name": "PayrollRecord unique (employeeId, month, year)",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-UQ-S-COMPANY-SLUG",
+      "name": "Company.slug is @unique",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "unique constraint in schema",
+      "actual": "found"
+    },
+    {
+      "id": "DB-PK-S-Company",
+      "name": "Company has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-User",
+      "name": "User has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Department",
+      "name": "Department has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Position",
+      "name": "Position has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Employee",
+      "name": "Employee has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-EmergencyContact",
+      "name": "EmergencyContact has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-EmployeeDocument",
+      "name": "EmployeeDocument has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-LeaveType",
+      "name": "LeaveType has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-LeaveRequest",
+      "name": "LeaveRequest has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Attendance",
+      "name": "Attendance has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-AttendanceRegularizationRequest",
+      "name": "AttendanceRegularizationRequest has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-PhysicalAttendance",
+      "name": "PhysicalAttendance has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-BiometricDevice",
+      "name": "BiometricDevice has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-BiometricPunch",
+      "name": "BiometricPunch has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-AttendancePresenceSegment",
+      "name": "AttendancePresenceSegment has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-PayrollRecord",
+      "name": "PayrollRecord has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-PayslipRequest",
+      "name": "PayslipRequest has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-ProfileChangeRequest",
+      "name": "ProfileChangeRequest has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-JobPosting",
+      "name": "JobPosting has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-OnboardingChecklist",
+      "name": "OnboardingChecklist has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Application",
+      "name": "Application has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Interview",
+      "name": "Interview has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-PerformanceReview",
+      "name": "PerformanceReview has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-TrainingCourse",
+      "name": "TrainingCourse has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-EmployeeTraining",
+      "name": "EmployeeTraining has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-ExpenseClaim",
+      "name": "ExpenseClaim has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Ticket",
+      "name": "Ticket has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-TicketComment",
+      "name": "TicketComment has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-TravelRequest",
+      "name": "TravelRequest has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-HRLetter",
+      "name": "HRLetter has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-ExitRecord",
+      "name": "ExitRecord has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Holiday",
+      "name": "Holiday has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-ManpowerPlan",
+      "name": "ManpowerPlan has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-NotificationPref",
+      "name": "NotificationPref has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Alert",
+      "name": "Alert has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-Task",
+      "name": "Task has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-TaskComment",
+      "name": "TaskComment has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-TaskSubmission",
+      "name": "TaskSubmission has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-LetterTemplate",
+      "name": "LetterTemplate has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-CommunityChannel",
+      "name": "CommunityChannel has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-CommunityChannelMember",
+      "name": "CommunityChannelMember has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-CommunityMessage",
+      "name": "CommunityMessage has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-DirectConversation",
+      "name": "DirectConversation has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-DirectConversationMember",
+      "name": "DirectConversationMember has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-S-DirectMessage",
+      "name": "DirectMessage has String @id primary key",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "id String @id",
+      "actual": "present"
+    },
+    {
+      "id": "DB-INT-S-ENUMS",
+      "name": "Business status fields use DB enums (not free String)",
+      "area": "Data Integrity",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "Prisma enum or CHECK constraint for LeaveRequest.status, Attendance.status, etc.",
+      "actual": "Most status/role fields are String with comments only — invalid values can be stored",
+      "suggestedFix": "Introduce Prisma enums or PostgreSQL CHECK constraints for status/role fields"
+    },
+    {
+      "id": "DB-TENANT-S-001",
+      "name": "Core operational tables have companyId column for isolation",
+      "area": "Multi-tenant",
+      "status": "FAIL",
+      "severity": "HIGH",
+      "expected": "companyId on leave/attendance/payroll/expense/ticket/travel/employee",
+      "actual": "Missing companyId on: LeaveRequest, Attendance, ExpenseClaim, Ticket, TravelRequest, PayrollRecord, PerformanceReview, HRLetter, Task, Employee",
+      "evidence": "Tenant isolation relies on JOIN via Employee.user.companyId (application-layer), not row-level companyId",
+      "suggestedFix": "Add companyId denormalized columns + RLS or mandatory scoped queries; document as app-enforced today"
+    },
+    {
+      "id": "DB-FK-S-LEAVE-CASCADE",
+      "name": "LeaveRequest declares onDelete behavior for employee",
+      "area": "Foreign Keys",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "onDelete: Cascade or Restrict explicitly on LeaveRequest.employee",
+      "actual": "LeaveRequest.employee relation has no onDelete — Prisma/DB default Restrict",
+      "suggestedFix": "Set explicit onDelete to match product policy (Restrict recommended)"
+    },
+    {
+      "id": "DB-FK-S-ATTENDANCE-CASCADE",
+      "name": "Attendance declares onDelete behavior for employee",
+      "area": "Foreign Keys",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "explicit onDelete on Attendance.employee",
+      "actual": "No onDelete — default Restrict"
+    },
+    {
+      "id": "DB-FK-S-MANAGER",
+      "name": "Employee.managerId has FK relation to Employee",
+      "area": "Foreign Keys",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "expected": "Self-relation FK for managerId",
+      "actual": "self-relation present",
+      "suggestedFix": "Add Employee manager self-relation with onDelete: SetNull"
+    },
+    {
+      "id": "DB-FK-S-REVIEWER",
+      "name": "PerformanceReview.reviewerId has FK to Employee/User",
+      "area": "Foreign Keys",
+      "status": "FAIL",
+      "severity": "MEDIUM",
+      "expected": "reviewerId FK relation",
+      "actual": "reviewerId String with no relation — orphan reviewer IDs possible"
+    },
+    {
+      "id": "DB-IDX-S-EMP-USER",
+      "name": "Employee.userId indexed/unique for auth join",
+      "area": "Indexes",
+      "status": "PASS",
+      "expected": "userId @unique",
+      "actual": "unique"
+    },
+    {
+      "id": "DB-CONN-001",
+      "name": "Database connection succeeds",
+      "area": "Connectivity",
+      "status": "PASS",
+      "expected": "SELECT 1 ok",
+      "actual": "connected"
+    },
+    {
+      "id": "DB-TBL-L-Company",
+      "name": "Live DB has table \"Company\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Company",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-User",
+      "name": "Live DB has table \"User\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table User",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Department",
+      "name": "Live DB has table \"Department\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Department",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Position",
+      "name": "Live DB has table \"Position\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Position",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Employee",
+      "name": "Live DB has table \"Employee\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Employee",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-EmergencyContact",
+      "name": "Live DB has table \"EmergencyContact\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table EmergencyContact",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-EmployeeDocument",
+      "name": "Live DB has table \"EmployeeDocument\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table EmployeeDocument",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-LeaveType",
+      "name": "Live DB has table \"LeaveType\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table LeaveType",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-LeaveRequest",
+      "name": "Live DB has table \"LeaveRequest\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table LeaveRequest",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Attendance",
+      "name": "Live DB has table \"Attendance\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Attendance",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-AttendanceRegularizationRequest",
+      "name": "Live DB has table \"AttendanceRegularizationRequest\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table AttendanceRegularizationRequest",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-PhysicalAttendance",
+      "name": "Live DB has table \"PhysicalAttendance\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table PhysicalAttendance",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-BiometricDevice",
+      "name": "Live DB has table \"BiometricDevice\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table BiometricDevice",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-BiometricPunch",
+      "name": "Live DB has table \"BiometricPunch\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table BiometricPunch",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-AttendancePresenceSegment",
+      "name": "Live DB has table \"AttendancePresenceSegment\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table AttendancePresenceSegment",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-PayrollRecord",
+      "name": "Live DB has table \"PayrollRecord\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table PayrollRecord",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-PayslipRequest",
+      "name": "Live DB has table \"PayslipRequest\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table PayslipRequest",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-ProfileChangeRequest",
+      "name": "Live DB has table \"ProfileChangeRequest\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table ProfileChangeRequest",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-JobPosting",
+      "name": "Live DB has table \"JobPosting\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table JobPosting",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-OnboardingChecklist",
+      "name": "Live DB has table \"OnboardingChecklist\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table OnboardingChecklist",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Application",
+      "name": "Live DB has table \"Application\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Application",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Interview",
+      "name": "Live DB has table \"Interview\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Interview",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-PerformanceReview",
+      "name": "Live DB has table \"PerformanceReview\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table PerformanceReview",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-TrainingCourse",
+      "name": "Live DB has table \"TrainingCourse\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table TrainingCourse",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-EmployeeTraining",
+      "name": "Live DB has table \"EmployeeTraining\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table EmployeeTraining",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-ExpenseClaim",
+      "name": "Live DB has table \"ExpenseClaim\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table ExpenseClaim",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Ticket",
+      "name": "Live DB has table \"Ticket\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Ticket",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-TicketComment",
+      "name": "Live DB has table \"TicketComment\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table TicketComment",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-TravelRequest",
+      "name": "Live DB has table \"TravelRequest\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table TravelRequest",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-HRLetter",
+      "name": "Live DB has table \"HRLetter\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table HRLetter",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-ExitRecord",
+      "name": "Live DB has table \"ExitRecord\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table ExitRecord",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Holiday",
+      "name": "Live DB has table \"Holiday\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Holiday",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-ManpowerPlan",
+      "name": "Live DB has table \"ManpowerPlan\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table ManpowerPlan",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-NotificationPref",
+      "name": "Live DB has table \"NotificationPref\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table NotificationPref",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Alert",
+      "name": "Live DB has table \"Alert\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Alert",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-Task",
+      "name": "Live DB has table \"Task\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table Task",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-TaskComment",
+      "name": "Live DB has table \"TaskComment\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table TaskComment",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-TaskSubmission",
+      "name": "Live DB has table \"TaskSubmission\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table TaskSubmission",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-LetterTemplate",
+      "name": "Live DB has table \"LetterTemplate\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table LetterTemplate",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-CommunityChannel",
+      "name": "Live DB has table \"CommunityChannel\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table CommunityChannel",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-CommunityChannelMember",
+      "name": "Live DB has table \"CommunityChannelMember\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table CommunityChannelMember",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-CommunityMessage",
+      "name": "Live DB has table \"CommunityMessage\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table CommunityMessage",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-DirectConversation",
+      "name": "Live DB has table \"DirectConversation\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table DirectConversation",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-DirectConversationMember",
+      "name": "Live DB has table \"DirectConversationMember\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table DirectConversationMember",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-L-DirectMessage",
+      "name": "Live DB has table \"DirectMessage\"",
+      "area": "Tables",
+      "status": "PASS",
+      "expected": "table DirectMessage",
+      "actual": "exists"
+    },
+    {
+      "id": "DB-TBL-EXTRA",
+      "name": "No unexpected public tables (informational)",
+      "area": "Tables",
+      "status": "PASS",
+      "severity": "INFO",
+      "expected": "only Prisma models (+ _prisma_migrations)",
+      "actual": "no extras"
+    },
+    {
+      "id": "DB-PK-L-Company",
+      "name": "Live table Company has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-User",
+      "name": "Live table User has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Department",
+      "name": "Live table Department has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Position",
+      "name": "Live table Position has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Employee",
+      "name": "Live table Employee has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-EmergencyContact",
+      "name": "Live table EmergencyContact has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-EmployeeDocument",
+      "name": "Live table EmployeeDocument has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-LeaveType",
+      "name": "Live table LeaveType has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-LeaveRequest",
+      "name": "Live table LeaveRequest has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Attendance",
+      "name": "Live table Attendance has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-AttendanceRegularizationRequest",
+      "name": "Live table AttendanceRegularizationRequest has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-PhysicalAttendance",
+      "name": "Live table PhysicalAttendance has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-BiometricDevice",
+      "name": "Live table BiometricDevice has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-BiometricPunch",
+      "name": "Live table BiometricPunch has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-AttendancePresenceSegment",
+      "name": "Live table AttendancePresenceSegment has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-PayrollRecord",
+      "name": "Live table PayrollRecord has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-PayslipRequest",
+      "name": "Live table PayslipRequest has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-ProfileChangeRequest",
+      "name": "Live table ProfileChangeRequest has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-JobPosting",
+      "name": "Live table JobPosting has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-OnboardingChecklist",
+      "name": "Live table OnboardingChecklist has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Application",
+      "name": "Live table Application has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Interview",
+      "name": "Live table Interview has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-PerformanceReview",
+      "name": "Live table PerformanceReview has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-TrainingCourse",
+      "name": "Live table TrainingCourse has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-EmployeeTraining",
+      "name": "Live table EmployeeTraining has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-ExpenseClaim",
+      "name": "Live table ExpenseClaim has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Ticket",
+      "name": "Live table Ticket has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-TicketComment",
+      "name": "Live table TicketComment has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-TravelRequest",
+      "name": "Live table TravelRequest has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-HRLetter",
+      "name": "Live table HRLetter has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-ExitRecord",
+      "name": "Live table ExitRecord has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Holiday",
+      "name": "Live table Holiday has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-ManpowerPlan",
+      "name": "Live table ManpowerPlan has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-NotificationPref",
+      "name": "Live table NotificationPref has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Alert",
+      "name": "Live table Alert has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-Task",
+      "name": "Live table Task has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-TaskComment",
+      "name": "Live table TaskComment has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-TaskSubmission",
+      "name": "Live table TaskSubmission has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-LetterTemplate",
+      "name": "Live table LetterTemplate has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-CommunityChannel",
+      "name": "Live table CommunityChannel has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-CommunityChannelMember",
+      "name": "Live table CommunityChannelMember has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-CommunityMessage",
+      "name": "Live table CommunityMessage has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-DirectConversation",
+      "name": "Live table DirectConversation has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-DirectConversationMember",
+      "name": "Live table DirectConversationMember has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-PK-L-DirectMessage",
+      "name": "Live table DirectMessage has PRIMARY KEY",
+      "area": "Primary Keys",
+      "status": "PASS",
+      "expected": "PRIMARY KEY constraint",
+      "actual": "present"
+    },
+    {
+      "id": "DB-UQ-L-User",
+      "name": "Live table User has UNIQUE constraint or unique index",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "UNIQUE constraint or UNIQUE INDEX",
+      "actual": "present (2 unique indexes)"
+    },
+    {
+      "id": "DB-UQ-L-Employee",
+      "name": "Live table Employee has UNIQUE constraint or unique index",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "UNIQUE constraint or UNIQUE INDEX",
+      "actual": "present (4 unique indexes)"
+    },
+    {
+      "id": "DB-UQ-L-Attendance",
+      "name": "Live table Attendance has UNIQUE constraint or unique index",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "UNIQUE constraint or UNIQUE INDEX",
+      "actual": "present (2 unique indexes)"
+    },
+    {
+      "id": "DB-UQ-L-Company",
+      "name": "Live table Company has UNIQUE constraint or unique index",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "UNIQUE constraint or UNIQUE INDEX",
+      "actual": "present (2 unique indexes)"
+    },
+    {
+      "id": "DB-UQ-L-BiometricDevice",
+      "name": "Live table BiometricDevice has UNIQUE constraint or unique index",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "expected": "UNIQUE constraint or UNIQUE INDEX",
+      "actual": "present (2 unique indexes)"
+    },
+    {
+      "id": "DB-FK-L-COUNT",
+      "name": "Foreign keys exist in live database",
+      "area": "Foreign Keys",
+      "status": "PASS",
+      "expected": "> 20 FK constraints",
+      "actual": "75 FK constraints"
+    },
+    {
+      "id": "DB-IDX-L-COUNT",
+      "name": "Indexes exist on public schema",
+      "area": "Indexes",
+      "status": "PASS",
+      "expected": "> 30 indexes",
+      "actual": "141 indexes"
+    },
+    {
+      "id": "DB-ORPHAN-LEAVE",
+      "name": "No orphan LeaveRequest rows (missing employee)",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "expected": "0 orphans",
+      "actual": "0 orphans"
+    },
+    {
+      "id": "DB-ORPHAN-ATT",
+      "name": "No orphan Attendance rows",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "expected": "0 orphans",
+      "actual": "0 orphans"
+    },
+    {
+      "id": "DB-ORPHAN-EMP-USER",
+      "name": "No Employee without User",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "severity": "HIGH",
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "id": "DB-INT-LEAVE-DATES",
+      "name": "No LeaveRequest with toDate < fromDate",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "expected": "0 invalid ranges",
+      "actual": "0",
+      "suggestedFix": "Add CHECK (\"toDate\" >= \"fromDate\")"
+    },
+    {
+      "id": "DB-INT-NEG-SALARY",
+      "name": "No negative Employee.basicSalary",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "id": "DB-INT-NEG-LEAVE-DAYS",
+      "name": "No negative LeaveRequest.totalDays",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "id": "DB-INT-LEAVE-STATUS",
+      "name": "LeaveRequest.status values are known set",
+      "area": "Data Integrity",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "expected": "PENDING|APPROVED|REJECTED|CANCELLED",
+      "actual": "PENDING:2, APPROVED:1"
+    },
+    {
+      "id": "DB-SEC-PASSWORD-HASH",
+      "name": "User.password values look like bcrypt hashes",
+      "area": "Security/Data",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "expected": "bcrypt $2a$/$2b$ prefix",
+      "actual": "20/20 look hashed"
+    },
+    {
+      "id": "DB-TENANT-EMP-NO-CO",
+      "name": "All employees linked to a user with companyId",
+      "area": "Multi-tenant",
+      "status": "PASS",
+      "severity": "HIGH",
+      "expected": "0 employees with null user.companyId",
+      "actual": "0"
+    },
+    {
+      "id": "DB-TENANT-CROSS-DEPT",
+      "name": "No employee assigned to another company's department",
+      "area": "Multi-tenant",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "expected": "0 cross-tenant department links",
+      "actual": "0",
+      "suggestedFix": "Enforce company match in API + optional DB trigger/CHECK"
+    },
+    {
+      "id": "DB-TENANT-CROSS-PAYSLIP",
+      "name": "PayslipRequest.companyId matches employee company",
+      "area": "Multi-tenant",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "expected": "0 mismatches",
+      "actual": "0"
+    },
+    {
+      "id": "DB-TENANT-CROSS-PROFILE",
+      "name": "ProfileChangeRequest.companyId matches employee company",
+      "area": "Multi-tenant",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "expected": "0 mismatches",
+      "actual": "0"
+    },
+    {
+      "id": "DB-UQ-L-DUP-EMAIL",
+      "name": "No duplicate User.email values in data",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "expected": "0 duplicate email groups",
+      "actual": "0"
+    },
+    {
+      "id": "DB-UQ-L-DUP-EMPCODE",
+      "name": "No duplicate Employee.empCode values",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "id": "DB-UQ-L-DUP-ATT",
+      "name": "No duplicate Attendance (employeeId, calendar day)",
+      "area": "Unique Constraints",
+      "status": "PASS",
+      "severity": "HIGH",
+      "expected": "0",
+      "actual": "0",
+      "evidence": "Note: @@unique([employeeId, date]) is timestamp-based; same day different times could slip if app doesn't normalize"
+    },
+    {
+      "id": "DB-IDX-LEAVE-TYPE",
+      "name": "LeaveRequest.leaveTypeId has an index",
+      "area": "Indexes",
+      "status": "FAIL",
+      "severity": "LOW",
+      "expected": "index including leaveTypeId",
+      "actual": "missing (FK exists: true)",
+      "suggestedFix": "Add @@index([leaveTypeId]) on LeaveRequest"
+    },
+    {
+      "id": "DB-TENANT-COMPANY-COUNT",
+      "name": "At least one Company row exists",
+      "area": "Multi-tenant",
+      "status": "PASS",
+      "expected": ">= 1 company",
+      "actual": "4"
+    },
+    {
+      "id": "DB-UQ-D-EMAIL",
+      "name": "Destructive test DB-UQ-D-EMAIL (insert/rollback)",
+      "area": "Destructive",
+      "status": "BLOCKED",
+      "severity": "INFO",
+      "expected": "Run on TEST_DATABASE_URL only",
+      "actual": "Blocked: primary DATABASE_URL is remote Supabase-like and/or TEST_DATABASE_URL not set. Docker/local Supabase unavailable."
+    },
+    {
+      "id": "DB-UQ-D-EMPCODE",
+      "name": "Destructive test DB-UQ-D-EMPCODE (insert/rollback)",
+      "area": "Destructive",
+      "status": "BLOCKED",
+      "severity": "INFO",
+      "expected": "Run on TEST_DATABASE_URL only",
+      "actual": "Blocked: primary DATABASE_URL is remote Supabase-like and/or TEST_DATABASE_URL not set. Docker/local Supabase unavailable."
+    },
+    {
+      "id": "DB-UQ-D-DEVICE-SERIAL",
+      "name": "Destructive test DB-UQ-D-DEVICE-SERIAL (insert/rollback)",
+      "area": "Destructive",
+      "status": "BLOCKED",
+      "severity": "INFO",
+      "expected": "Run on TEST_DATABASE_URL only",
+      "actual": "Blocked: primary DATABASE_URL is remote Supabase-like and/or TEST_DATABASE_URL not set. Docker/local Supabase unavailable."
+    },
+    {
+      "id": "DB-UQ-D-ATTENDANCE",
+      "name": "Destructive test DB-UQ-D-ATTENDANCE (insert/rollback)",
+      "area": "Destructive",
+      "status": "BLOCKED",
+      "severity": "INFO",
+      "expected": "Run on TEST_DATABASE_URL only",
+      "actual": "Blocked: primary DATABASE_URL is remote Supabase-like and/or TEST_DATABASE_URL not set. Docker/local Supabase unavailable."
+    },
+    {
+      "id": "DB-FK-D-INVALID-EMP",
+      "name": "Destructive test DB-FK-D-INVALID-EMP (insert/rollback)",
+      "area": "Destructive",
+      "status": "BLOCKED",
+      "severity": "INFO",
+      "expected": "Run on TEST_DATABASE_URL only",
+      "actual": "Blocked: primary DATABASE_URL is remote Supabase-like and/or TEST_DATABASE_URL not set. Docker/local Supabase unavailable."
+    },
+    {
+      "id": "DB-TX-D-ROLLBACK",
+      "name": "Destructive test DB-TX-D-ROLLBACK (insert/rollback)",
+      "area": "Destructive",
+      "status": "BLOCKED",
+      "severity": "INFO",
+      "expected": "Run on TEST_DATABASE_URL only",
+      "actual": "Blocked: primary DATABASE_URL is remote Supabase-like and/or TEST_DATABASE_URL not set. Docker/local Supabase unavailable."
+    }
+  ]
+}
