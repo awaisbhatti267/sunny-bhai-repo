@@ -94,9 +94,7 @@ export function CommunityWorkspace({
 }) {
   const [channels, setChannels] = useState(initialChannels);
   const [query, setQuery] = useState("");
-  const [activeId, setActiveId] = useState<string | null>(
-    () => initialChannels.find((c) => c.joined)?.id ?? null
-  );
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<CommunityMessageDTO[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [text, setText] = useState("");
