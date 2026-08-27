@@ -255,3 +255,50 @@ export async function listCommunityChannels(
 
   return items;
 }
+
+/** Total unread channel + DM messages for sidebar / top bell badges. */
+export async function countCommunityUnread(
+  companyId: string,
+  userId: string
+): Promise<number> {
+  const [channelMembers, dmMembers] = await Promise.all([
+    db.communityChannelMember.findMany({
+      where: { userId, channel: { companyId } },
+      select: { channelId: true, lastReadAt: true },
+    }),
+    db.directConversationMember.findMany({
+      where: { userId, conversation: { companyId } },
+      select: { conversationId: true, lastReadAt: true },
+    }),
+  ]);
+
+  const channelCounts = await Promise.all(
+    channelMembers.map((m) =>
+      db.communityMessage.count({
+        where: {
+          channelId: m.channelId,
+          companyId,
+          createdAt: { gt: m.lastReadAt },
+          authorId: { not: userId },
+        },
+      })
+    )
+  );
+  const dmCounts = await Promise.all(
+    dmMembers.map((m) =>
+      db.directMessage.count({
+        where: {
+          conversationId: m.conversationId,
+          companyId,
+          createdAt: { gt: m.lastReadAt },
+          authorId: { not: userId },
+        },
+      })
+    )
+  );
+
+  return (
+    channelCounts.reduce((a, b) => a + b, 0) +
+    dmCounts.reduce((a, b) => a + b, 0)
+  );
+}

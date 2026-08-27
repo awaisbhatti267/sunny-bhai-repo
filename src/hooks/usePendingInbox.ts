@@ -144,8 +144,8 @@ async function fetchPending(force = false): Promise<PendingPayload> {
 }
 
 /**
- * Shared inbox for Topbar bell + Sidebar badges (Leave, Help Desk, Expense, Travel, …).
- * All badges use unseen delta — clear after visit/open; return only on new items.
+ * Shared inbox for Topbar bell + Sidebar badges (Leave, Help Desk, Alerts, Community, …).
+ * Bell red badge uses unseen delta; sidebar uses absolute byHref counts.
  */
 export function usePendingInbox(userKey = "default") {
   const pathname = usePathname();
@@ -225,11 +225,14 @@ export function usePendingInbox(userKey = "default") {
   }, [payload, userKey]);
 
   const markHrefSeen = useCallback(
-    (href: string) => {
+    (pathname: string) => {
       ensureSeenLoaded(userKey);
-      const matches = items.filter(
-        (i) => href === i.href || href.startsWith(i.href + "/")
-      );
+      const matches = items.filter((i) => {
+        if (pathname === i.href) return true;
+        // Don't treat every /dashboard/* visit as clearing home-only items (e.g. alerts)
+        if (i.href === "/dashboard") return false;
+        return pathname.startsWith(i.href + "/");
+      });
       if (matches.length === 0) return;
       const next = { ...seenCounts };
       for (const item of matches) {

@@ -59,4 +59,6 @@ export function revalidateModule(
   revalidateTag(module, "max");
   // Dashboard home aggregates share this tag (see dashboard-cache.ts)
   revalidateTag("dash-stats", "max");
+  // Topbar bell + sidebar badges
+  revalidateTag("pending-inbox", "max");
 }

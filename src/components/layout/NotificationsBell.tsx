@@ -45,7 +45,7 @@ export function NotificationsBell({
           if (next) markAllSeen();
         }}
         className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
-        title="Approvals & requests"
+        title="Notifications"
         aria-label="Notifications"
       >
         <Bell className="h-5 w-5" />
@@ -61,26 +61,24 @@ export function NotificationsBell({
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-slate-800">
-                Approvals & requests
+                Notifications
               </p>
               <p className="text-[11px] text-slate-500">
                 {loading ? "Refreshing…" : `${total} pending`}
               </p>
             </div>
-            {isHr && (
-              <Link
-                href="/dashboard/alerts"
-                onClick={() => setOpen(false)}
-                className="text-[11px] font-semibold text-sky-700 hover:underline"
-              >
-                HR Alerts →
-              </Link>
-            )}
+            <Link
+              href={isHr ? "/dashboard/alerts" : "/dashboard"}
+              onClick={() => setOpen(false)}
+              className="text-[11px] font-semibold text-sky-700 hover:underline"
+            >
+              Alerts →
+            </Link>
           </div>
           <div className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-slate-500">
-                No pending requests
+                No notifications
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">

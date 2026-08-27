@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { startOfLocalDay } from "@/lib/dates";
+import { countCommunityUnread } from "@/lib/community";
 import {
   APPROVER_ROLES,
   hasAnyRole,
@@ -14,7 +16,9 @@ export type PendingCountKey =
   | "regularization"
   | "expense"
   | "travel"
-  | "tickets";
+  | "tickets"
+  | "alerts"
+  | "community";
 
 export type PendingInboxItem = {
   key: PendingCountKey;
@@ -39,11 +43,41 @@ const EMPTY_COUNTS: Record<PendingCountKey, number> = {
   expense: 0,
   travel: 0,
   tickets: 0,
+  alerts: 0,
+  community: 0,
 };
+
+function alertAudienceWhere(
+  role: string,
+  isHr: boolean,
+  myDepartmentId: string | null
+) {
+  if (isHr) return {};
+  return {
+    AND: [
+      {
+        OR: [
+          { targetRole: "ALL" },
+          { targetRole: "EMPLOYEE" },
+          { targetRole: role },
+        ],
+      },
+      {
+        OR: [
+          { targetDepartmentId: null },
+          ...(myDepartmentId
+            ? [{ targetDepartmentId: myDepartmentId }]
+            : []),
+        ],
+      },
+    ],
+  };
+}
 
 /**
  * Role-aware pending approval / request counts for dashboard, bell, sidebar.
  * Reviewers see company-wide queues; employees see their own pending items.
+ * Also includes Help Desk tickets, audience alerts, and community unread.
  */
 export async function getPendingApprovals(params: {
   companyId: string;
@@ -64,10 +98,16 @@ export async function getPendingApprovals(params: {
 
   const me = await db.employee.findFirst({
     where: { userId, user: { companyId } },
-    select: { id: true },
+    select: { id: true, departmentId: true },
   });
 
   const self = me ? { employeeId: me.id } : { employeeId: "__none__" };
+  const startOfToday = startOfLocalDay();
+  const alertAudience = alertAudienceWhere(
+    role,
+    isHr,
+    me?.departmentId ?? null
+  );
 
   const [
     leave,
@@ -77,6 +117,8 @@ export async function getPendingApprovals(params: {
     expense,
     travel,
     tickets,
+    alerts,
+    community,
   ] = await Promise.all([
     db.leaveRequest.count({
       where: {
@@ -89,12 +131,13 @@ export async function getPendingApprovals(params: {
           where: {
             companyId,
             status: "PENDING",
-            // HR reviews employees; Super Admin also reviews HR/HR_MANAGER requests
             ...(role === "SUPER_ADMIN"
               ? {}
               : {
                   employee: {
-                    user: { role: { notIn: ["HR", "HR_MANAGER", "SUPER_ADMIN"] } },
+                    user: {
+                      role: { notIn: ["HR", "HR_MANAGER", "SUPER_ADMIN"] },
+                    },
                   },
                 }),
           },
@@ -134,12 +177,22 @@ export async function getPendingApprovals(params: {
         ...(reviewerView && (isHr || canApproveLeave) ? viaEmp : self),
       },
     }),
+    // Match Help Desk page: company-wide open / in-progress tickets
     db.ticket.count({
       where: {
         status: { in: ["OPEN", "IN_PROGRESS"] },
-        ...(reviewerView && isHr ? viaEmp : self),
+        ...viaEmp,
       },
     }),
+    db.alert.count({
+      where: {
+        companyId,
+        isSent: false,
+        scheduledAt: { gte: startOfToday },
+        ...alertAudience,
+      },
+    }),
+    countCommunityUnread(companyId, userId),
   ]);
 
   const counts: Record<PendingCountKey, number> = {
@@ -150,7 +203,11 @@ export async function getPendingApprovals(params: {
     expense,
     travel,
     tickets,
+    alerts,
+    community,
   };
+
+  const alertsHref = isHr ? "/dashboard/alerts" : "/dashboard";
 
   const catalog: {
     key: PendingCountKey;
@@ -160,7 +217,10 @@ export async function getPendingApprovals(params: {
   }[] = [
     {
       key: "leave",
-      label: reviewerView && canApproveLeave ? "Leave approvals" : "My leave requests",
+      label:
+        reviewerView && canApproveLeave
+          ? "Leave approvals"
+          : "My leave requests",
       href: "/dashboard/leave",
       show: true,
     },
@@ -188,20 +248,38 @@ export async function getPendingApprovals(params: {
     },
     {
       key: "expense",
-      label: reviewerView && (isHr || canApproveLeave) ? "Expense claims" : "My expenses",
+      label:
+        reviewerView && (isHr || canApproveLeave)
+          ? "Expense claims"
+          : "My expenses",
       href: "/dashboard/expense",
       show: true,
     },
     {
       key: "travel",
-      label: reviewerView && (isHr || canApproveLeave) ? "Travel requests" : "My travel",
+      label:
+        reviewerView && (isHr || canApproveLeave)
+          ? "Travel requests"
+          : "My travel",
       href: "/dashboard/travel",
       show: true,
     },
     {
       key: "tickets",
-      label: isHr ? "Open tickets" : "My tickets",
+      label: "Help Desk tickets",
       href: "/dashboard/helpdesk",
+      show: true,
+    },
+    {
+      key: "alerts",
+      label: isHr ? "Alerts & events" : "Company alerts",
+      href: alertsHref,
+      show: true,
+    },
+    {
+      key: "community",
+      label: "Community unread",
+      href: "/dashboard/community",
       show: true,
     },
   ];
