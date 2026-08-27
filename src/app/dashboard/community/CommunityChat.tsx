@@ -148,7 +148,9 @@ export function CommunityWorkspace({
   );
 
   const refreshChannels = useCallback(async () => {
-    const res = await fetch("/api/community/channels", { cache: "no-store" });
+    const res = await fetch("/api/community/channels?fast=1", {
+      cache: "no-store",
+    });
     if (!res.ok) return;
     const data = await res.json();
     if (Array.isArray(data.channels)) setChannels(data.channels);
@@ -167,14 +169,15 @@ export function CommunityWorkspace({
     }
   }, [onUnreadChange]);
 
-  const loadMessages = useCallback(async (channelId: string) => {
+  const loadMessages = useCallback(async (channelId: string, signal?: AbortSignal) => {
     setLoadingMsgs(true);
     setError(null);
     try {
       const res = await fetch(
-        `/api/community/channels/${channelId}/messages?limit=80`,
-        { cache: "no-store" }
+        `/api/community/channels/${channelId}/messages?limit=50`,
+        { cache: "no-store", signal }
       );
+      if (signal?.aborted) return;
       const data = await res.json();
       if (!res.ok) {
         setMessages([]);
@@ -184,29 +187,41 @@ export function CommunityWorkspace({
       setMessages(data.messages || []);
       lastCreatedAtRef.current =
         data.messages?.[data.messages.length - 1]?.createdAt;
-    } catch {
+      setChannels((prev) => {
+        const next = prev.map((c) =>
+          c.id === channelId ? { ...c, unreadCount: 0 } : c
+        );
+        onUnreadChange?.(
+          next
+            .filter((c) => c.joined)
+            .reduce((sum, c) => sum + (c.unreadCount || 0), 0)
+        );
+        return next;
+      });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       setError("Network error loading messages");
     } finally {
-      setLoadingMsgs(false);
-      stickToBottom.current = true;
+      if (!signal?.aborted) {
+        setLoadingMsgs(false);
+        stickToBottom.current = true;
+      }
     }
-  }, []);
+  }, [onUnreadChange]);
 
   useEffect(() => {
     if (activeId && active?.joined) {
-      void (async () => {
-        await loadMessages(activeId);
-        await refreshChannels();
-      })();
+      const ac = new AbortController();
+      void loadMessages(activeId, ac.signal);
       setMobileListOpen(false);
-    } else {
-      setMessages([]);
+      return () => ac.abort();
     }
-  }, [activeId, active?.joined, loadMessages, refreshChannels]);
+    setMessages([]);
+  }, [activeId, active?.joined, loadMessages]);
 
+  // Slow background refresh only (SSR already supplied initialChannels)
   useEffect(() => {
-    void refreshChannels();
-    const id = window.setInterval(() => void refreshChannels(), 8000);
+    const id = window.setInterval(() => void refreshChannels(), 25_000);
     return () => window.clearInterval(id);
   }, [refreshChannels]);
 
@@ -251,7 +266,7 @@ export function CommunityWorkspace({
         /* ignore */
       }
     };
-    const id = window.setInterval(poll, 4000);
+    const id = window.setInterval(poll, 10_000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -323,6 +338,26 @@ export function CommunityWorkspace({
     if (!body || sending) return;
     setSending(true);
     setError(null);
+    setText("");
+    stickToBottom.current = true;
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: CommunityMessageDTO = {
+      id: tempId,
+      body,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      authorId: currentUserId,
+      channelId: activeId,
+      author: {
+        id: currentUserId,
+        name: null,
+        email: "",
+        role: "",
+        avatar: null,
+      },
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    lastCreatedAtRef.current = optimistic.createdAt;
     try {
       const res = await fetch(`/api/community/channels/${activeId}/messages`, {
         method: "POST",
@@ -331,19 +366,20 @@ export function CommunityWorkspace({
       });
       const data = await res.json();
       if (!res.ok) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setText(body);
         setError(data.error || "Failed to send");
         return;
       }
-      setText("");
-      stickToBottom.current = true;
       if (data.message) {
         setMessages((prev) =>
-          prev.some((m) => m.id === data.message.id)
-            ? prev
-            : [...prev, data.message]
+          prev.map((m) => (m.id === tempId ? data.message : m))
         );
+        lastCreatedAtRef.current = data.message.createdAt;
       }
     } catch {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setText(body);
       setError("Network error — try again");
     } finally {
       setSending(false);

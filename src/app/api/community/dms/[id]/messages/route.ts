@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
-import { isDmMember, markDmRead } from "@/lib/community-dm";
+import { markDmRead } from "@/lib/community-dm";
 import { parseBody, serverError } from "@/lib/validate";
 import { communityMessageSchema } from "@/lib/validators";
 
@@ -33,16 +33,23 @@ export async function GET(
     const { id: conversationId } = await params;
     const conv = await db.directConversation.findFirst({
       where: { id: conversationId, companyId: tenant.companyId },
-      select: { id: true },
+      select: {
+        id: true,
+        members: {
+          where: { userId: tenant.userId },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (!conv) return apiError("Conversation not found", 404, "NOT_FOUND");
-    if (!(await isDmMember(conversationId, tenant.userId))) {
+    if (!conv.members[0]) {
       return apiError("Not allowed", 403, "FORBIDDEN");
     }
 
     const { searchParams } = new URL(req.url);
     const after = searchParams.get("after");
-    const take = 80;
+    const take = 50;
 
     if (after) {
       const messages = await db.directMessage.findMany({
@@ -56,7 +63,7 @@ export async function GET(
         take,
       });
       if (messages.length > 0) {
-        await markDmRead(conversationId, tenant.userId);
+        void markDmRead(conversationId, tenant.userId);
       }
       return Response.json({
         success: true,
@@ -72,7 +79,7 @@ export async function GET(
       take,
     });
 
-    await markDmRead(conversationId, tenant.userId);
+    void markDmRead(conversationId, tenant.userId);
 
     return Response.json({
       success: true,
@@ -95,34 +102,40 @@ export async function POST(
     const { id: conversationId } = await params;
     const conv = await db.directConversation.findFirst({
       where: { id: conversationId, companyId: tenant.companyId },
-      select: { id: true },
+      select: {
+        id: true,
+        members: {
+          where: { userId: tenant.userId },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (!conv) return apiError("Conversation not found", 404, "NOT_FOUND");
-    if (!(await isDmMember(conversationId, tenant.userId))) {
+    if (!conv.members[0]) {
       return apiError("Not allowed", 403, "FORBIDDEN");
     }
 
     const parsed = await parseBody(req, communityMessageSchema);
     if (!parsed.ok) return parsed.error;
 
-    const message = await db.directMessage.create({
-      data: {
-        companyId: tenant.companyId,
-        conversationId,
-        authorId: tenant.userId,
-        body: parsed.data.body,
-      },
-      select: MESSAGE_SELECT,
-    });
+    const [message] = await Promise.all([
+      db.directMessage.create({
+        data: {
+          companyId: tenant.companyId,
+          conversationId,
+          authorId: tenant.userId,
+          body: parsed.data.body,
+        },
+        select: MESSAGE_SELECT,
+      }),
+      db.directConversation.update({
+        where: { id: conversationId },
+        data: { updatedAt: new Date() },
+      }),
+    ]);
 
-    await db.directConversation.update({
-      where: { id: conversationId },
-      data: { updatedAt: new Date() },
-    });
-    await markDmRead(conversationId, tenant.userId);
-
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("community");
+    void markDmRead(conversationId, tenant.userId);
 
     return Response.json({ success: true, message });
   } catch (err) {

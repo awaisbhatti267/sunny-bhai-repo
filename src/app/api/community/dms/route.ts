@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
+import { dmUnreadByConversation } from "@/lib/community";
 import {
   findOrCreateDm,
   PEOPLE_SELECT,
@@ -18,67 +19,61 @@ export async function GET() {
   if (error) return error;
 
   try {
-    const memberships = await db.directConversationMember.findMany({
-      where: { userId: tenant.userId },
-      select: {
-        lastReadAt: true,
-        conversation: {
-          select: {
-            id: true,
-            updatedAt: true,
-            members: {
-              where: { userId: { not: tenant.userId } },
-              take: 1,
-              include: { user: { select: PEOPLE_SELECT } },
-            },
-            messages: {
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { body: true, createdAt: true, authorId: true },
+    const [memberships, unreadMap] = await Promise.all([
+      db.directConversationMember.findMany({
+        where: { userId: tenant.userId },
+        select: {
+          lastReadAt: true,
+          conversation: {
+            select: {
+              id: true,
+              updatedAt: true,
+              members: {
+                where: { userId: { not: tenant.userId } },
+                take: 1,
+                include: { user: { select: PEOPLE_SELECT } },
+              },
+              messages: {
+                orderBy: { createdAt: "desc" },
+                take: 1,
+                select: { body: true, createdAt: true, authorId: true },
+              },
             },
           },
         },
-      },
-      orderBy: { conversation: { updatedAt: "desc" } },
-      take: 40,
-    });
+        orderBy: { conversation: { updatedAt: "desc" } },
+        take: 40,
+      }),
+      dmUnreadByConversation(tenant.companyId, tenant.userId),
+    ]);
 
-    const conversations = (
-      await Promise.all(
-        memberships.map(async (m) => {
-          const peer = m.conversation.members[0]?.user;
-          if (!peer) return null;
-          const last = m.conversation.messages[0] ?? null;
-          const unreadCount = await db.directMessage.count({
-            where: {
-              conversationId: m.conversation.id,
-              createdAt: { gt: m.lastReadAt },
-              authorId: { not: tenant.userId },
-            },
-          });
-          return {
-            id: m.conversation.id,
-            updatedAt: m.conversation.updatedAt,
-            unreadCount,
-            peer: {
-              userId: peer.id,
-              name: peopleDisplayName(peer),
-              avatar: peer.avatar,
-              role: peer.role,
-              position: peoplePosition(peer),
-              department: peer.employee?.department?.name ?? null,
-            },
-            lastMessage: last
-              ? {
-                  body: last.body,
-                  createdAt: last.createdAt,
-                  authorId: last.authorId,
-                }
-              : null,
-          };
-        })
-      )
-    ).filter(Boolean);
+    const conversations = memberships
+      .map((m) => {
+        const peer = m.conversation.members[0]?.user;
+        if (!peer) return null;
+        const last = m.conversation.messages[0] ?? null;
+        return {
+          id: m.conversation.id,
+          updatedAt: m.conversation.updatedAt,
+          unreadCount: unreadMap.get(m.conversation.id) ?? 0,
+          peer: {
+            userId: peer.id,
+            name: peopleDisplayName(peer),
+            avatar: peer.avatar,
+            role: peer.role,
+            position: peoplePosition(peer),
+            department: peer.employee?.department?.name ?? null,
+          },
+          lastMessage: last
+            ? {
+                body: last.body,
+                createdAt: last.createdAt,
+                authorId: last.authorId,
+              }
+            : null,
+        };
+      })
+      .filter(Boolean);
 
     const unreadTotal = conversations.reduce(
       (sum, c) => sum + (c?.unreadCount ?? 0),

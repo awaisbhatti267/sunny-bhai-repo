@@ -145,7 +145,7 @@ async function fetchPending(force = false): Promise<PendingPayload> {
 
 /**
  * Shared inbox for Topbar bell + Sidebar badges (Leave, Help Desk, Alerts, Community, …).
- * Bell red badge uses unseen delta; sidebar uses absolute byHref counts.
+ * Both use unseen delta — clear after visit/open; return only when count rises again.
  */
 export function usePendingInbox(userKey = "default") {
   const pathname = usePathname();

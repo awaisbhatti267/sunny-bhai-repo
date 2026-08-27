@@ -14,18 +14,21 @@ const createChannelSchema = z.object({
   description: z.string().trim().max(200).optional().nullable(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const { tenant, error } = await requireTenant();
   if (error) return error;
 
   try {
-    await ensureCommunityChannelsForCompany(tenant.companyId, tenant.userId);
+    const { searchParams } = new URL(req.url);
+    // Client refresh: skip ensure (SSR already bootstrapped)
+    if (searchParams.get("fast") !== "1") {
+      await ensureCommunityChannelsForCompany(tenant.companyId, tenant.userId);
+    }
 
-    const channels = await listCommunityChannels(
-      tenant.companyId,
-      tenant.userId
-    );
-    const canCreate = await canCreateCommunityChannel(tenant);
+    const [channels, canCreate] = await Promise.all([
+      listCommunityChannels(tenant.companyId, tenant.userId),
+      canCreateCommunityChannel(tenant),
+    ]);
     const unreadTotal = channels
       .filter((c) => c.joined)
       .reduce((sum, c) => sum + c.unreadCount, 0);

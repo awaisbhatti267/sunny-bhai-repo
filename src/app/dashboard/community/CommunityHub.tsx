@@ -181,9 +181,11 @@ export function CommunityHub({
 
   useEffect(() => {
     void loadConversations();
-    const id = window.setInterval(() => void loadConversations(), 8000);
+    // Channels tab: rare DM badge refresh; DM/people: more often
+    const ms = mode === "channels" ? 30_000 : 20_000;
+    const id = window.setInterval(() => void loadConversations(), ms);
     return () => window.clearInterval(id);
-  }, [loadConversations]);
+  }, [loadConversations, mode]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
@@ -193,7 +195,7 @@ export function CommunityHub({
   const loadDmMessages = useCallback(async (conversationId: string) => {
     setError(null);
     const res = await fetch(
-      `/api/community/dms/${conversationId}/messages?limit=80`,
+      `/api/community/dms/${conversationId}/messages?limit=50`,
       { cache: "no-store" }
     );
     const data = await res.json();
@@ -204,8 +206,12 @@ export function CommunityHub({
     }
     setDmMessages(data.messages || []);
     lastDmAt.current = data.messages?.[data.messages.length - 1]?.createdAt;
-    await loadConversations();
-  }, [loadConversations]);
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === conversationId ? { ...c, unreadCount: 0 } : c
+      )
+    );
+  }, []);
 
   useEffect(() => {
     if (activeDmId) void loadDmMessages(activeDmId);
@@ -228,7 +234,7 @@ export function CommunityHub({
         const last = lastDmAt.current;
         const qs = last
           ? `?after=${encodeURIComponent(last)}`
-          : "?limit=80";
+          : "?limit=50";
         const res = await fetch(
           `/api/community/dms/${activeDmId}/messages${qs}`,
           { cache: "no-store" }
@@ -248,7 +254,7 @@ export function CommunityHub({
         /* ignore */
       }
     };
-    const id = window.setInterval(poll, 4000);
+    const id = window.setInterval(poll, 10_000);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -275,29 +281,50 @@ export function CommunityHub({
 
   async function sendDm() {
     if (!activeDmId || !dmText.trim() || sending) return;
+    const body = dmText.trim();
     setSending(true);
     setError(null);
+    setDmText("");
+    const tempId = `temp-${Date.now()}`;
+    const optimistic = {
+      id: tempId,
+      body,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      authorId: currentUserId,
+      conversationId: activeDmId,
+      author: {
+        id: currentUserId,
+        name: null as string | null,
+        email: "",
+        role: "",
+        avatar: null as string | null,
+      },
+    };
+    setDmMessages((prev) => [...prev, optimistic]);
+    lastDmAt.current = optimistic.createdAt;
     try {
       const res = await fetch(`/api/community/dms/${activeDmId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: dmText.trim() }),
+        body: JSON.stringify({ body }),
       });
       const data = await res.json();
       if (!res.ok) {
+        setDmMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setDmText(body);
         setError(data.error || "Failed to send");
         return;
       }
-      setDmText("");
       if (data.message) {
         setDmMessages((prev) =>
-          prev.some((m) => m.id === data.message.id)
-            ? prev
-            : [...prev, data.message]
+          prev.map((m) => (m.id === tempId ? data.message : m))
         );
+        lastDmAt.current = data.message.createdAt;
       }
-      await loadConversations();
     } catch {
+      setDmMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setDmText(body);
       setError("Network error");
     } finally {
       setSending(false);

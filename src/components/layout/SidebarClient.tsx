@@ -79,7 +79,7 @@ export function SidebarClient({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const { mobileOpen, closeMobile } = useShellNav();
-  const { byHref: badges, markHrefSeen } = usePendingInbox(
+  const { unseenByHref: badges, markHrefSeen } = usePendingInbox(
     userId || "default"
   );
 

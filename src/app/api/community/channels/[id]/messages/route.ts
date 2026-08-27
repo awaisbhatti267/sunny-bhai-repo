@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
-import { isChannelMember, markChannelRead } from "@/lib/community";
+import { markChannelRead } from "@/lib/community";
 import { parseBody, serverError } from "@/lib/validate";
 import { communityMessageSchema } from "@/lib/validators";
 
@@ -33,18 +33,27 @@ export async function GET(
     const { id: channelId } = await params;
     const channel = await db.communityChannel.findFirst({
       where: { id: channelId, companyId: tenant.companyId },
-      select: { id: true },
+      select: {
+        id: true,
+        members: {
+          where: { userId: tenant.userId },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (!channel) return apiError("Channel not found", 404, "NOT_FOUND");
-
-    if (!(await isChannelMember(channelId, tenant.userId))) {
+    if (!channel.members[0]) {
       return apiError("Join this channel to view messages", 403, "FORBIDDEN");
     }
 
     const { searchParams } = new URL(req.url);
     const after = searchParams.get("after");
-    const limitRaw = Number(searchParams.get("limit") || "80");
-    const take = Math.min(Math.max(Number.isFinite(limitRaw) ? limitRaw : 80, 1), 150);
+    const limitRaw = Number(searchParams.get("limit") || "50");
+    const take = Math.min(
+      Math.max(Number.isFinite(limitRaw) ? limitRaw : 50, 1),
+      100
+    );
 
     if (after) {
       const messages = await db.communityMessage.findMany({
@@ -58,7 +67,7 @@ export async function GET(
         take,
       });
       if (messages.length > 0) {
-        await markChannelRead(channelId, tenant.userId);
+        void markChannelRead(channelId, tenant.userId);
       }
       return Response.json({
         success: true,
@@ -74,7 +83,8 @@ export async function GET(
       take,
     });
 
-    await markChannelRead(channelId, tenant.userId);
+    // Don't block response on read receipt
+    void markChannelRead(channelId, tenant.userId);
 
     return Response.json({
       success: true,
@@ -97,11 +107,17 @@ export async function POST(
     const { id: channelId } = await params;
     const channel = await db.communityChannel.findFirst({
       where: { id: channelId, companyId: tenant.companyId },
-      select: { id: true },
+      select: {
+        id: true,
+        members: {
+          where: { userId: tenant.userId },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (!channel) return apiError("Channel not found", 404, "NOT_FOUND");
-
-    if (!(await isChannelMember(channelId, tenant.userId))) {
+    if (!channel.members[0]) {
       return apiError("Join this channel to post messages", 403, "FORBIDDEN");
     }
 
@@ -118,10 +134,8 @@ export async function POST(
       select: MESSAGE_SELECT,
     });
 
-    await markChannelRead(channelId, tenant.userId);
-
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("community");
+    void markChannelRead(channelId, tenant.userId);
+    // Skip revalidateModule — client already updates UI; avoid dash/inbox storm
 
     return Response.json({ success: true, message });
   } catch (err) {
