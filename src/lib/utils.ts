@@ -1,5 +1,11 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import {
+  DEFAULT_COMPANY_TIMEZONE,
+  formatDateInTimezone,
+  formatDateTimeInTimezone,
+  formatTimeInTimezone,
+} from "@/lib/timezone-display";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -13,24 +19,29 @@ export function formatCurrency(amount: number, currency = "PKR") {
   }).format(amount);
 }
 
-export function formatDate(date: Date | string | null | undefined) {
-  if (!date) return "—";
-  return new Intl.DateTimeFormat("en-PK", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(date));
+/** Date label in company timezone (Settings → Timezone). */
+export function formatDate(
+  date: Date | string | null | undefined,
+  timeZone: string | null | undefined = DEFAULT_COMPANY_TIMEZONE
+) {
+  return formatDateInTimezone(date, timeZone);
 }
 
-export function formatDateTime(date: Date | string | null | undefined) {
-  if (!date) return "—";
-  return new Intl.DateTimeFormat("en-PK", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
+/** Date + time in company timezone (Settings → Timezone). */
+export function formatDateTime(
+  date: Date | string | null | undefined,
+  timeZone: string | null | undefined = DEFAULT_COMPANY_TIMEZONE
+) {
+  return formatDateTimeInTimezone(date, timeZone);
+}
+
+/** Time only in company timezone. */
+export function formatClockTime(
+  date: Date | string | null | undefined,
+  timeZone: string | null | undefined = DEFAULT_COMPANY_TIMEZONE,
+  withSeconds = false
+) {
+  return formatTimeInTimezone(date, timeZone, withSeconds);
 }
 
 /** Wall-clock work length: "7h 30m" (never cryptic 0.4h). */

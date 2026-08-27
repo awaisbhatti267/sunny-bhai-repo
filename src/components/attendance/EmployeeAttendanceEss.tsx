@@ -1,8 +1,15 @@
 import { db } from "@/lib/db";
-import { displayHoursFromPunch, formatDate, getStatusColor } from "@/lib/utils";
+import {
+  displayHoursFromPunch,
+  formatClockTime,
+  formatDate,
+  getStatusColor,
+} from "@/lib/utils";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { findTodayOrOpenAttendance } from "@/lib/attendance-today";
+import { getCompanyForTenant } from "@/lib/tenant";
+import { resolveCompanyTimezone } from "@/lib/timezone-display";
 import { EmployeeClockCard } from "./EmployeeClockCard";
 
 type Props = {
@@ -10,15 +17,7 @@ type Props = {
   companyId: string;
 };
 
-function formatClockTime(d: Date | string | null | undefined) {
-  if (!d) return "—";
-  return new Date(d).toLocaleTimeString("en-PK", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-export async function EmployeeAttendanceEss({ employeeId }: Props) {
+export async function EmployeeAttendanceEss({ employeeId, companyId }: Props) {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const monthEnd = new Date(
@@ -31,38 +30,42 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
     999
   );
 
-  const [todayRec, monthRecords, leaveAgg, pendingRegs] = await Promise.all([
-    findTodayOrOpenAttendance(employeeId),
-    db.attendance.findMany({
-      where: {
-        employeeId,
-        date: { gte: monthStart, lte: monthEnd },
-      },
-      select: {
-        id: true,
-        date: true,
-        status: true,
-        checkIn: true,
-        checkOut: true,
-        workHours: true,
-        spanHours: true,
-      },
-      orderBy: { date: "desc" },
-      take: 40,
-    }),
-    db.leaveRequest.aggregate({
-      where: {
-        employeeId,
-        status: "APPROVED",
-        fromDate: { lte: monthEnd },
-        toDate: { gte: monthStart },
-      },
-      _sum: { totalDays: true },
-    }),
-    db.attendanceRegularizationRequest.count({
-      where: { employeeId, status: "PENDING" },
-    }),
-  ]);
+  const [company, todayRec, monthRecords, leaveAgg, pendingRegs] =
+    await Promise.all([
+      getCompanyForTenant(companyId),
+      findTodayOrOpenAttendance(employeeId),
+      db.attendance.findMany({
+        where: {
+          employeeId,
+          date: { gte: monthStart, lte: monthEnd },
+        },
+        select: {
+          id: true,
+          date: true,
+          status: true,
+          checkIn: true,
+          checkOut: true,
+          workHours: true,
+          spanHours: true,
+        },
+        orderBy: { date: "desc" },
+        take: 40,
+      }),
+      db.leaveRequest.aggregate({
+        where: {
+          employeeId,
+          status: "APPROVED",
+          fromDate: { lte: monthEnd },
+          toDate: { gte: monthStart },
+        },
+        _sum: { totalDays: true },
+      }),
+      db.attendanceRegularizationRequest.count({
+        where: { employeeId, status: "PENDING" },
+      }),
+    ]);
+
+  const timeZone = resolveCompanyTimezone(company?.timezone);
 
   const present = monthRecords.filter((r) =>
     ["PRESENT", "WORK_FROM_HOME", "LATE"].includes(r.status)
@@ -87,6 +90,7 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
             checkIn={todayRec?.checkIn?.toISOString() ?? null}
             checkOut={todayRec?.checkOut?.toISOString() ?? null}
             sessionDate={todayRec?.date ? todayRec.date.toISOString() : null}
+            timeZone={timeZone}
           />
         </div>
 
@@ -140,12 +144,12 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-slate-800">
-                      {formatDate(r.date)}
+                      {formatDate(r.date, timeZone)}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {formatClockTime(r.checkIn)}
+                      {formatClockTime(r.checkIn, timeZone)}
                       {" → "}
-                      {formatClockTime(r.checkOut)}
+                      {formatClockTime(r.checkOut, timeZone)}
                       {r.checkOut
                         ? ` · ${displayHoursFromPunch(r.checkIn, r.checkOut, r.spanHours, r.workHours)}`
                         : ""}

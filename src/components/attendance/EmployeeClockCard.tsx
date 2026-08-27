@@ -6,6 +6,8 @@ import { Clock, LogIn, LogOut, PauseCircle, PlayCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { PRESENCE_HEARTBEAT_INTERVAL_MS } from "@/lib/attendance-presence-constants";
 import { todayLocalKey, toLocalDateKey } from "@/lib/dates";
+import { formatClockTime } from "@/lib/utils";
+import { DEFAULT_COMPANY_TIMEZONE } from "@/lib/timezone-display";
 
 type Props = {
   employeeId: string;
@@ -14,6 +16,8 @@ type Props = {
   checkOut: string | null;
   /** Attendance row date (ISO) — may differ from calendar today if open overnight */
   sessionDate?: string | null;
+  /** Company Settings timezone (e.g. Asia/Karachi) */
+  timeZone?: string | null;
 };
 
 function nowTime() {
@@ -34,6 +38,7 @@ export function EmployeeClockCard({
   checkIn: initialCheckIn,
   checkOut: initialCheckOut,
   sessionDate: initialSessionDate = null,
+  timeZone = DEFAULT_COMPANY_TIMEZONE,
 }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -346,11 +351,7 @@ export function EmployeeClockCard({
             </p>
             <p className="text-lg font-semibold mt-1">
               {checkIn
-                ? new Date(checkIn).toLocaleTimeString("en-PK", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  })
+                ? formatClockTime(checkIn, timeZone, true)
                 : "—"}
             </p>
           </div>
@@ -360,11 +361,7 @@ export function EmployeeClockCard({
             </p>
             <p className="text-lg font-semibold mt-1">
               {checkOut
-                ? new Date(checkOut).toLocaleTimeString("en-PK", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  })
+                ? formatClockTime(checkOut, timeZone, true)
                 : "—"}
             </p>
           </div>

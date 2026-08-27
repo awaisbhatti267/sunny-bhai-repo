@@ -6,23 +6,29 @@ import {
   requirePageTenant,
   employeeTenantWhere,
   getMyEmployeeId,
+  getCompanyForTenant,
 } from "@/lib/tenant";
+import { resolveCompanyTimezone } from "@/lib/timezone-display";
 
 export default async function MarkAttendancePage() {
   const tenant = await requirePageTenant();
   const myEmployeeId = await getMyEmployeeId();
 
-  const employees = await db.employee.findMany({
-    where: { status: "ACTIVE", ...employeeTenantWhere(tenant.companyId) },
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      empCode: true,
-      department: { select: { name: true } },
-    },
-    orderBy: { firstName: "asc" },
-  });
+  const [company, employees] = await Promise.all([
+    getCompanyForTenant(tenant.companyId),
+    db.employee.findMany({
+      where: { status: "ACTIVE", ...employeeTenantWhere(tenant.companyId) },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        empCode: true,
+        department: { select: { name: true } },
+      },
+      orderBy: { firstName: "asc" },
+    }),
+  ]);
+  const timeZone = resolveCompanyTimezone(company?.timezone);
 
   // Prefer putting "me" first in the list for easier self-mark
   const sorted = myEmployeeId
@@ -67,6 +73,7 @@ export default async function MarkAttendancePage() {
             sessionDate={
               todayRec?.date ? todayRec.date.toISOString() : null
             }
+            timeZone={timeZone}
           />
         </div>
       ) : (

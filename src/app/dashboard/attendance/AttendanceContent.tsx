@@ -18,9 +18,11 @@ import {
   viaEmployee,
   employeeTenantWhere,
   isEmployeeRole,
+  getCompanyForTenant,
 } from "@/lib/tenant";
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
+import { resolveCompanyTimezone } from "@/lib/timezone-display";
 
 export async function AttendanceContent({
   searchParams,
@@ -71,39 +73,43 @@ export async function AttendanceContent({
 
   const where = { ...whereClause, ...viaEmp };
 
-  const [attendance, total, totalEmployees, statusGroups] = await Promise.all([
-    db.attendance.findMany({
-      where,
-      select: {
-        id: true,
-        date: true,
-        checkIn: true,
-        checkOut: true,
-        workHours: true,
-        spanHours: true,
-        overtime: true,
-        status: true,
-        employee: {
-          select: {
-            firstName: true,
-            lastName: true,
-            empCode: true,
-            department: { select: { name: true } },
+  const [company, attendance, total, totalEmployees, statusGroups] =
+    await Promise.all([
+      getCompanyForTenant(tenant?.companyId ?? null),
+      db.attendance.findMany({
+        where,
+        select: {
+          id: true,
+          date: true,
+          checkIn: true,
+          checkOut: true,
+          workHours: true,
+          spanHours: true,
+          overtime: true,
+          status: true,
+          employee: {
+            select: {
+              firstName: true,
+              lastName: true,
+              empCode: true,
+              department: { select: { name: true } },
+            },
           },
         },
-      },
-      orderBy: { date: "desc" },
-      take: PAGE_SIZE,
-      skip: pageSkip(page),
-    }),
-    db.attendance.count({ where }),
-    db.employee.count({ where: { status: "ACTIVE", ...empW } }),
-    db.attendance.groupBy({
-      by: ["status"],
-      where,
-      _count: { _all: true },
-    }),
-  ]);
+        orderBy: { date: "desc" },
+        take: PAGE_SIZE,
+        skip: pageSkip(page),
+      }),
+      db.attendance.count({ where }),
+      db.employee.count({ where: { status: "ACTIVE", ...empW } }),
+      db.attendance.groupBy({
+        by: ["status"],
+        where,
+        _count: { _all: true },
+      }),
+    ]);
+
+  const timeZone = resolveCompanyTimezone(company?.timezone);
 
   const countByStatus = Object.fromEntries(statusGroups.map(g => [g.status, g._count._all]));
   // Present card = anyone who showed up (on time or late). Late card stays LATE-only.
@@ -190,7 +196,7 @@ export async function AttendanceContent({
           <tbody className="divide-y divide-slate-100">
             {attendance.map((a) => (
               <tr key={a.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3 text-slate-500 text-xs">{formatDate(a.date)}</td>
+                <td className="px-4 py-3 text-slate-500 text-xs">{formatDate(a.date, timeZone)}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 bg-blue-100 rounded-full flex items-center justify-center text-xs font-semibold text-blue-700">
@@ -203,8 +209,8 @@ export async function AttendanceContent({
                   </div>
                 </td>
                 <td className="px-4 py-3 text-slate-600">{a.employee.department.name}</td>
-                <td className="px-4 py-3 text-slate-600">{a.checkIn ? formatDateTime(a.checkIn) : "—"}</td>
-                <td className="px-4 py-3 text-slate-600">{a.checkOut ? formatDateTime(a.checkOut) : "—"}</td>
+                <td className="px-4 py-3 text-slate-600">{a.checkIn ? formatDateTime(a.checkIn, timeZone) : "—"}</td>
+                <td className="px-4 py-3 text-slate-600">{a.checkOut ? formatDateTime(a.checkOut, timeZone) : "—"}</td>
                 <td className="px-4 py-3 text-slate-600">
                   {a.checkOut
                     ? displayHoursFromPunch(
