@@ -80,6 +80,17 @@ export function EmployeeClockCard({
       sessionBaseAtRef.current = Date.now();
       if (typeof data.tracking === "boolean") setTracking(data.tracking);
       if (typeof data.paused === "boolean") setPaused(data.paused);
+      if (data.attendance === null) {
+        setCheckIn(null);
+        checkInRef.current = null;
+        setCheckOut(null);
+        setStatus(null);
+        sessionDateRef.current = todayLocalKey();
+        setSessionDateKey(todayLocalKey());
+        setSessionSeconds(0);
+        setTracking(false);
+        return;
+      }
       if (data.attendance?.date) {
         const key = toLocalDateKey(data.attendance.date);
         sessionDateRef.current = key;
@@ -255,7 +266,19 @@ export function EmployeeClockCard({
       sessionBaseRef.current = 0;
       sessionBaseAtRef.current = Date.now();
     } else {
-      setCheckOut(new Date().toISOString());
+      // Multi-day close: clear card so today can clock in again
+      if (sessionDateKey !== today) {
+        setCheckIn(null);
+        checkInRef.current = null;
+        setCheckOut(null);
+        setStatus(null);
+        sessionDateRef.current = today;
+        setSessionDateKey(today);
+        setSessionSeconds(0);
+        setTracking(false);
+      } else {
+        setCheckOut(new Date().toISOString());
+      }
     }
     await loadPresence();
     router.refresh();

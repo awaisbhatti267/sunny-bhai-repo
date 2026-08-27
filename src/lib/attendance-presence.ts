@@ -17,13 +17,14 @@ function startOfLocalDayCompat(d = new Date()) {
 }
 
 async function resolveActiveAttendance(
-  _companyId: string,
+  companyId: string,
   employeeId: string,
   _day: Date
 ) {
-  // Must match EmployeeClockCard / findTodayOrOpenAttendance (open session wins)
   const { findTodayOrOpenAttendance } = await import("@/lib/attendance-today");
-  return findTodayOrOpenAttendance(employeeId);
+  const { getCompanyLatePolicy } = await import("@/lib/attendance-late");
+  const policy = await getCompanyLatePolicy(companyId);
+  return findTodayOrOpenAttendance(employeeId, policy.timeZone);
 }
 
 const presenceSettingsCache = new Map<

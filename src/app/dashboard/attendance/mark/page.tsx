@@ -46,7 +46,7 @@ export default async function MarkAttendancePage() {
   } | null = null;
 
   if (myEmployeeId) {
-    todayRec = await findTodayOrOpenAttendance(myEmployeeId);
+    todayRec = await findTodayOrOpenAttendance(myEmployeeId, timeZone);
   }
 
   const me = sorted.find((e) => e.id === myEmployeeId);

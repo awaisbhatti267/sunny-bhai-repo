@@ -30,42 +30,45 @@ export async function EmployeeAttendanceEss({ employeeId, companyId }: Props) {
     999
   );
 
-  const [company, todayRec, monthRecords, leaveAgg, pendingRegs] =
-    await Promise.all([
-      getCompanyForTenant(companyId),
-      findTodayOrOpenAttendance(employeeId),
-      db.attendance.findMany({
-        where: {
-          employeeId,
-          date: { gte: monthStart, lte: monthEnd },
-        },
-        select: {
-          id: true,
-          date: true,
-          status: true,
-          checkIn: true,
-          checkOut: true,
-          workHours: true,
-          spanHours: true,
-        },
-        orderBy: { date: "desc" },
-        take: 40,
-      }),
-      db.leaveRequest.aggregate({
-        where: {
-          employeeId,
-          status: "APPROVED",
-          fromDate: { lte: monthEnd },
-          toDate: { gte: monthStart },
-        },
-        _sum: { totalDays: true },
-      }),
-      db.attendanceRegularizationRequest.count({
-        where: { employeeId, status: "PENDING" },
-      }),
-    ]);
-
+  const company = await getCompanyForTenant(companyId);
   const timeZone = resolveCompanyTimezone(company?.timezone);
+  const { repairAttendanceDatesToCheckInDay } = await import(
+    "@/lib/attendance-session"
+  );
+  await repairAttendanceDatesToCheckInDay(companyId, timeZone);
+
+  const [todayRec, monthRecords, leaveAgg, pendingRegs] = await Promise.all([
+    findTodayOrOpenAttendance(employeeId, timeZone),
+    db.attendance.findMany({
+      where: {
+        employeeId,
+        date: { gte: monthStart, lte: monthEnd },
+      },
+      select: {
+        id: true,
+        date: true,
+        status: true,
+        checkIn: true,
+        checkOut: true,
+        workHours: true,
+        spanHours: true,
+      },
+      orderBy: { date: "desc" },
+      take: 40,
+    }),
+    db.leaveRequest.aggregate({
+      where: {
+        employeeId,
+        status: "APPROVED",
+        fromDate: { lte: monthEnd },
+        toDate: { gte: monthStart },
+      },
+      _sum: { totalDays: true },
+    }),
+    db.attendanceRegularizationRequest.count({
+      where: { employeeId, status: "PENDING" },
+    }),
+  ]);
 
   const present = monthRecords.filter((r) =>
     ["PRESENT", "WORK_FROM_HOME", "LATE"].includes(r.status)

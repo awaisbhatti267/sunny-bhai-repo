@@ -16,6 +16,10 @@ import {
   syncTodayAttendanceLateStatuses,
 } from "@/lib/attendance-late";
 import {
+  attendanceDayFromCheckIn,
+  repairAttendanceDatesToCheckInDay,
+} from "@/lib/attendance-session";
+import {
   finalizePresenceOnCheckOut,
   startPresenceOnCheckIn,
 } from "@/lib/attendance-presence";
@@ -116,7 +120,11 @@ export async function POST(req: Request) {
       });
 
       if (openSession?.checkIn) {
-        day = openSession.date;
+        // Always keep / fix row on the check-in calendar day (not "today")
+        day = attendanceDayFromCheckIn(
+          openSession.checkIn,
+          latePolicy.timeZone
+        );
         checkInDate = openSession.checkIn;
 
         if (await hasApprovedLeaveOnDate(employeeId, day)) {
@@ -140,18 +148,50 @@ export async function POST(req: Request) {
           finalStatus = "LATE";
         }
 
-        const attendance = await db.attendance.update({
-          where: { id: openSession.id },
-          data: {
-            companyId: tenant.companyId,
-            checkOut: checkOutDate,
-            workHours,
-            spanHours,
-            overtime,
-            status: finalStatus,
-            notes: notes || undefined,
-          },
-        });
+        // If date must move, avoid unique conflicts
+        const needsDateFix =
+          openSession.date.getTime() !== day.getTime();
+
+        let attendance;
+        if (needsDateFix) {
+          const conflict = await db.attendance.findFirst({
+            where: {
+              employeeId,
+              date: day,
+              NOT: { id: openSession.id },
+            },
+            select: { id: true },
+          });
+          if (conflict) {
+            await db.attendance.delete({ where: { id: conflict.id } });
+          }
+          attendance = await db.attendance.update({
+            where: { id: openSession.id },
+            data: {
+              companyId: tenant.companyId,
+              date: day,
+              checkOut: checkOutDate,
+              workHours,
+              spanHours,
+              overtime,
+              status: finalStatus,
+              notes: notes || undefined,
+            },
+          });
+        } else {
+          attendance = await db.attendance.update({
+            where: { id: openSession.id },
+            data: {
+              companyId: tenant.companyId,
+              checkOut: checkOutDate,
+              workHours,
+              spanHours,
+              overtime,
+              status: finalStatus,
+              notes: notes || undefined,
+            },
+          });
+        }
 
         await finalizePresenceOnCheckOut({
           companyId: tenant.companyId,
@@ -177,9 +217,18 @@ export async function POST(req: Request) {
         });
 
         const { revalidateModule } = await import("@/lib/revalidate");
+        await repairAttendanceDatesToCheckInDay(
+          tenant.companyId,
+          latePolicy.timeZone
+        );
         await syncTodayAttendanceLateStatuses(tenant.companyId);
         revalidateModule("attendance");
-        return Response.json({ success: true, attendance: fresh ?? attendance });
+        return Response.json({
+          success: true,
+          attendance: fresh ?? attendance,
+          closedPriorDay: true,
+          sessionDate: day.toISOString(),
+        });
       }
     }
 

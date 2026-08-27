@@ -1,5 +1,12 @@
 import { db } from "@/lib/db";
 import { startOfLocalDay } from "@/lib/dates";
+import {
+  isCheckInOnToday,
+  dateKeyInTimezone,
+  storedAttendanceDayKey,
+} from "@/lib/attendance-session";
+import { resolveCompanyTimezone } from "@/lib/timezone-display";
+import { todayKeyInTimezone } from "@/lib/attendance-late";
 
 const attendanceSelect = {
   id: true,
@@ -14,12 +21,17 @@ const attendanceSelect = {
 } as const;
 
 /**
- * Same rule everywhere (card / presence / mark):
+ * Card / presence resolution:
  * 1) Today's open session
- * 2) Any older open session (forgot checkout)
- * 3) Today's completed row
+ * 2) Any older open session (forgot checkout — must clock out first)
+ * 3) Today's completed row ONLY if check-in was today (not a multi-day row stuck on today)
  */
-export async function findTodayOrOpenAttendance(employeeId: string) {
+export async function findTodayOrOpenAttendance(
+  employeeId: string,
+  timeZone?: string | null
+) {
+  const tz = resolveCompanyTimezone(timeZone);
+  const todayKey = todayKeyInTimezone(tz);
   const dayStart = startOfLocalDay();
   const dayEnd = new Date(dayStart);
   dayEnd.setHours(23, 59, 59, 999);
@@ -47,5 +59,25 @@ export async function findTodayOrOpenAttendance(employeeId: string) {
   });
 
   if (openRec) return openRec;
-  return todayRec;
+
+  // Completed today — only if punch started today (not mis-dated multi-day close)
+  if (
+    todayRec?.checkIn &&
+    todayRec.checkOut &&
+    isCheckInOnToday(todayRec.checkIn, tz)
+  ) {
+    return todayRec;
+  }
+
+  // Also accept todayRec if stored date key matches today and check-in day matches
+  if (
+    todayRec?.checkIn &&
+    todayRec.checkOut &&
+    storedAttendanceDayKey(todayRec.date) === todayKey &&
+    dateKeyInTimezone(todayRec.checkIn, tz) === todayKey
+  ) {
+    return todayRec;
+  }
+
+  return null;
 }

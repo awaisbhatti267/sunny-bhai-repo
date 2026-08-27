@@ -24,6 +24,7 @@ import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanc
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
 import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
+import { repairAttendanceDatesToCheckInDay } from "@/lib/attendance-session";
 
 export async function AttendanceContent({
   searchParams,
@@ -36,8 +37,11 @@ export async function AttendanceContent({
   const viaEmp = viaEmployee(tenant?.companyId ?? null);
   const empW = employeeTenantWhere(tenant?.companyId ?? null);
 
-  // Align today's PRESENT/LATE with current Payroll start time (e.g. 09:30)
+  // Fix multi-day rows stuck on wrong date + LATE/PRESENT vs payroll start
   if (tenant?.companyId) {
+    const company = await getCompanyForTenant(tenant.companyId);
+    const tz = resolveCompanyTimezone(company?.timezone);
+    await repairAttendanceDatesToCheckInDay(tenant.companyId, tz);
     await syncTodayAttendanceLateStatuses(tenant.companyId);
   }
 
