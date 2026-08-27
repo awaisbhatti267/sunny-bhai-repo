@@ -14,9 +14,11 @@ import {
   getCompanyLatePolicy,
   isLateCheckIn,
   syncTodayAttendanceLateStatuses,
+  todayKeyInTimezone,
 } from "@/lib/attendance-late";
 import {
   attendanceDayFromCheckIn,
+  dateKeyInTimezone,
   repairAttendanceDatesToCheckInDay,
 } from "@/lib/attendance-session";
 import {
@@ -86,7 +88,24 @@ export async function POST(req: Request) {
     });
     const isSelf = me?.id === employeeId;
 
+    /**
+     * Self clock-in: pin to company "today".
+     * - Same-day open session → reject (must clock out first)
+     * - Prior-day open session → auto-close so today can start fresh
+     * - Same-day already checked out → upsert new check-in (timer resets)
+     */
     if (isSelf && checkInDate && !checkOutDate) {
+      const todayKey = todayKeyInTimezone(latePolicy.timeZone);
+      day = parseLocalDateKey(todayKey);
+      // Prefer client ISO instant; fall back to combine with today
+      checkInDate =
+        checkIn && (checkIn.includes("T") || checkIn.length > 10)
+          ? new Date(checkIn)
+          : combineDateTime(day, checkIn);
+      if (!checkInDate || Number.isNaN(checkInDate.getTime())) {
+        checkInDate = new Date();
+      }
+
       const openSession = await db.attendance.findFirst({
         where: {
           employeeId,
@@ -94,12 +113,77 @@ export async function POST(req: Request) {
           checkIn: { not: null },
           checkOut: null,
         },
+        orderBy: { checkIn: "desc" },
       });
-      if (openSession) {
-        return apiError(
-          "Already checked in. Clock out before checking in again.",
-          409,
-          "CONFLICT"
+
+      if (openSession?.checkIn) {
+        const openDayKey = dateKeyInTimezone(
+          openSession.checkIn,
+          latePolicy.timeZone
+        );
+        if (openDayKey === todayKey) {
+          return apiError(
+            "Already checked in. Clock out before checking in again.",
+            409,
+            "CONFLICT"
+          );
+        }
+
+        // Auto-close stale overnight/open session onto its check-in day
+        const closeAt = new Date();
+        const staleDay = attendanceDayFromCheckIn(
+          openSession.checkIn,
+          latePolicy.timeZone
+        );
+        const staleSpan =
+          (closeAt.getTime() - openSession.checkIn.getTime()) /
+          (1000 * 60 * 60);
+        const staleStatus =
+          isLateCheckIn(openSession.checkIn, latePolicy) &&
+          (openSession.status === "PRESENT" || !openSession.status)
+            ? "LATE"
+            : openSession.status || "PRESENT";
+
+        const needsDateFix =
+          openSession.date.getTime() !== staleDay.getTime();
+        if (needsDateFix) {
+          const conflict = await db.attendance.findFirst({
+            where: {
+              employeeId,
+              date: staleDay,
+              NOT: { id: openSession.id },
+            },
+            select: { id: true },
+          });
+          if (conflict) {
+            await db.attendance.delete({ where: { id: conflict.id } });
+          }
+        }
+
+        const closed = await db.attendance.update({
+          where: { id: openSession.id },
+          data: {
+            companyId: tenant.companyId,
+            ...(needsDateFix ? { date: staleDay } : {}),
+            checkOut: closeAt,
+            workHours: staleSpan,
+            spanHours: staleSpan,
+            overtime: calcOvertime(staleSpan, workingHours),
+            status: staleStatus,
+          },
+        });
+
+        await finalizePresenceOnCheckOut({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: closed.id,
+          checkIn: openSession.checkIn,
+          checkOut: closeAt,
+        });
+
+        await repairAttendanceDatesToCheckInDay(
+          tenant.companyId,
+          latePolicy.timeZone
         );
       }
     }

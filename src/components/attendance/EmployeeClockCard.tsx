@@ -399,12 +399,12 @@ export function EmployeeClockCard({
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <button
             type="button"
-            disabled={loading || !!checkIn}
+            disabled={loading || (!!checkIn && !checkOut)}
             onClick={() => void clock("in")}
             className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-blue-50 disabled:opacity-50"
           >
             <Clock className="h-4 w-4" />
-            {checkIn ? "Checked in" : "Clock in"}
+            {isSessionRunning ? "Checked in" : "Clock in"}
           </button>
           <button
             type="button"

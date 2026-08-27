@@ -128,14 +128,7 @@ export async function getTodayPresenceSummary(
         },
         orderBy: { startedAt: "asc" },
       })
-    : await db.attendancePresenceSegment.findMany({
-        where: {
-          companyId,
-          employeeId,
-          startedAt: { gte: day },
-        },
-        orderBy: { startedAt: "asc" },
-      });
+    : [];
 
   const now = new Date();
   let activeSeconds = 0;
@@ -153,8 +146,8 @@ export async function getTodayPresenceSummary(
   const checkedIn = !!(attendance?.checkIn && !attendance?.checkOut);
   const tracking = checkedIn && !!open;
   const paused = checkedIn && !open;
-  const sessionSeconds = Math.floor(activeSeconds);
 
+  // Work session display = wall clock from THIS attendance check-in only
   let spanSeconds: number | null = null;
   if (attendance?.checkIn) {
     const end = attendance.checkOut ?? now;
@@ -163,6 +156,8 @@ export async function getTodayPresenceSummary(
       Math.floor((end.getTime() - attendance.checkIn.getTime()) / 1000)
     );
   }
+
+  const sessionSeconds = spanSeconds ?? Math.floor(activeSeconds);
 
   return {
     attendance,
@@ -277,23 +272,24 @@ export async function heartbeatPresence(opts: {
     true
   );
 
-  const sessionSeconds = Math.floor(activeSeconds);
+  // Work session = wall clock from this check-in (matches card / today summary)
   const spanSeconds = Math.max(
     0,
     Math.floor((now.getTime() - attendance.checkIn.getTime()) / 1000)
   );
+  const sessionSeconds = spanSeconds;
 
   return {
     ok: true as const,
     paused: false,
     openSegmentId: open.id,
     sessionSeconds,
-    activeSeconds: sessionSeconds,
+    activeSeconds: Math.floor(activeSeconds),
     spanSeconds,
     tracking: true,
     summary: {
       sessionSeconds,
-      activeSeconds: sessionSeconds,
+      activeSeconds: Math.floor(activeSeconds),
       spanSeconds,
       tracking: true,
       paused: false,
@@ -354,11 +350,20 @@ export async function startPresenceOnCheckIn(opts: {
   employeeId: string;
   attendanceId: string;
 }) {
-  await pausePresence({
-    companyId: opts.companyId,
-    employeeId: opts.employeeId,
-    reason: "MANUAL_PAUSE",
+  // Close every OPEN segment so Work session never continues an old timer
+  await db.attendancePresenceSegment.updateMany({
+    where: {
+      companyId: opts.companyId,
+      employeeId: opts.employeeId,
+      status: "OPEN",
+    },
+    data: {
+      status: "CLOSED",
+      endedAt: new Date(),
+      endReason: "CHECKOUT",
+    },
   });
+
   const now = new Date();
   return db.attendancePresenceSegment.create({
     data: {
