@@ -9,8 +9,12 @@ import { assertEmployeeInTenant, getCompanyForTenant } from "@/lib/tenant";
 import {
   calcOvertime,
   hasApprovedLeaveOnDate,
-  isLateCheckIn,
 } from "@/lib/hr-rules";
+import {
+  getCompanyLatePolicy,
+  isLateCheckIn,
+  syncTodayAttendanceLateStatuses,
+} from "@/lib/attendance-late";
 import {
   finalizePresenceOnCheckOut,
   startPresenceOnCheckIn,
@@ -62,6 +66,7 @@ export async function POST(req: Request) {
 
     const company = await getCompanyForTenant(tenant.companyId);
     const workingHours = company?.workingHours ?? 8;
+    const latePolicy = await getCompanyLatePolicy(tenant.companyId);
 
     let workHours: number | null = null;
     let overtime: number | null = null;
@@ -129,7 +134,7 @@ export async function POST(req: Request) {
 
         if (
           checkInDate &&
-          isLateCheckIn(checkInDate) &&
+          isLateCheckIn(checkInDate, latePolicy) &&
           finalStatus === "PRESENT"
         ) {
           finalStatus = "LATE";
@@ -172,6 +177,7 @@ export async function POST(req: Request) {
         });
 
         const { revalidateModule } = await import("@/lib/revalidate");
+        await syncTodayAttendanceLateStatuses(tenant.companyId);
         revalidateModule("attendance");
         return Response.json({ success: true, attendance: fresh ?? attendance });
       }
@@ -192,7 +198,7 @@ export async function POST(req: Request) {
       overtime = calcOvertime(workHours, workingHours);
     }
 
-    if (checkInDate && isLateCheckIn(checkInDate) && finalStatus === "PRESENT") {
+    if (checkInDate && isLateCheckIn(checkInDate, latePolicy) && finalStatus === "PRESENT") {
       finalStatus = "LATE";
     }
 
@@ -256,6 +262,7 @@ export async function POST(req: Request) {
     });
 
     const { revalidateModule } = await import("@/lib/revalidate");
+    await syncTodayAttendanceLateStatuses(tenant.companyId);
     revalidateModule("attendance");
     return Response.json({ success: true, attendance: fresh ?? attendance });
   } catch (err) {

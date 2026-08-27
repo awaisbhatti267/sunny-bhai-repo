@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { calcOvertime, isLateCheckIn } from "@/lib/hr-rules";
+import { calcOvertime } from "@/lib/hr-rules";
+import { getCompanyLatePolicy, isLateCheckIn } from "@/lib/attendance-late";
 import {
   PHYSICAL_EXPECTED_HOURS,
   calcPhysicalStatus,
@@ -115,7 +116,8 @@ export async function applyRegularizationApproval(requestId: string) {
         Math.round(((outT.getTime() - inT.getTime()) / 36e5) * 100) / 100;
     }
     let status = existingWeb?.status ?? "PRESENT";
-    if (inT && isLateCheckIn(inT)) status = "LATE";
+    const latePolicy = await getCompanyLatePolicy(req.companyId);
+    if (inT && isLateCheckIn(inT, latePolicy)) status = "LATE";
     else if (inT) status = "PRESENT";
 
     const company = await db.company.findUnique({

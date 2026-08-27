@@ -23,6 +23,7 @@ import {
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
+import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
 
 export async function AttendanceContent({
   searchParams,
@@ -34,6 +35,11 @@ export async function AttendanceContent({
   const tenant = await getTenant();
   const viaEmp = viaEmployee(tenant?.companyId ?? null);
   const empW = employeeTenantWhere(tenant?.companyId ?? null);
+
+  // Align today's PRESENT/LATE with current Payroll start time (e.g. 09:30)
+  if (tenant?.companyId) {
+    await syncTodayAttendanceLateStatuses(tenant.companyId);
+  }
 
   if (isEmployeeRole(tenant?.role)) {
     const myId = await getMyEmployeeId();

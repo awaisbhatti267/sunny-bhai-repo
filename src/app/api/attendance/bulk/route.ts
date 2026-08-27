@@ -6,7 +6,12 @@ import {
   requireTenant,
 } from "@/lib/api-auth";
 import { employeeTenantWhere, getCompanyForTenant } from "@/lib/tenant";
-import { calcOvertime, isLateCheckIn } from "@/lib/hr-rules";
+import { calcOvertime } from "@/lib/hr-rules";
+import {
+  getCompanyLatePolicy,
+  isLateCheckIn,
+  syncTodayAttendanceLateStatuses,
+} from "@/lib/attendance-late";
 import { parseBody, serverError } from "@/lib/validate";
 import { attendanceBulkSchema } from "@/lib/validators";
 
@@ -64,6 +69,7 @@ export async function POST(req: Request) {
 
     const company = await getCompanyForTenant(tenant.companyId);
     const workingHours = company?.workingHours ?? 8;
+    const latePolicy = await getCompanyLatePolicy(tenant.companyId);
     const checkInDate = combineDateTime(day, checkIn);
     const checkOutDate = combineDateTime(day, checkOut);
 
@@ -75,7 +81,11 @@ export async function POST(req: Request) {
         (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
       overtime = calcOvertime(workHours, workingHours);
     }
-    if (checkInDate && isLateCheckIn(checkInDate) && finalStatus === "PRESENT") {
+    if (
+      checkInDate &&
+      isLateCheckIn(checkInDate, latePolicy) &&
+      finalStatus === "PRESENT"
+    ) {
       finalStatus = "LATE";
     }
 
@@ -101,6 +111,7 @@ export async function POST(req: Request) {
     }
 
     const { revalidateModule } = await import("@/lib/revalidate");
+    await syncTodayAttendanceLateStatuses(tenant.companyId);
     revalidateModule("attendance");
     return Response.json({
       success: true,

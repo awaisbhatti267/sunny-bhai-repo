@@ -288,12 +288,8 @@ export function calcOvertime(workHours: number, workingHours: number): number {
   return Math.max(0, workHours - workingHours);
 }
 
-/** Mark LATE if check-in after 09:00 local (date portion of checkIn). */
-export function isLateCheckIn(checkIn: Date): boolean {
-  const hours = checkIn.getHours();
-  const minutes = checkIn.getMinutes();
-  return hours > 9 || (hours === 9 && minutes > 0);
-}
+/** @deprecated Use isLateCheckIn from @/lib/attendance-late (payroll schedule). */
+export { isLateCheckIn } from "@/lib/attendance-late";
 
 export function calcHourlyRate(basicSalary: number): number {
   return basicSalary / 240;

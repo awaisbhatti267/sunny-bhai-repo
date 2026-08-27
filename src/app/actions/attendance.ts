@@ -16,8 +16,12 @@ import {
 import {
   calcOvertime,
   hasApprovedLeaveOnDate,
-  isLateCheckIn,
 } from "@/lib/hr-rules";
+import {
+  getCompanyLatePolicy,
+  isLateCheckIn,
+  syncTodayAttendanceLateStatuses,
+} from "@/lib/attendance-late";
 
 function combineDateTime(dateInput: string | Date, time?: string | null): Date | null {
   if (!time) return null;
@@ -76,6 +80,7 @@ export async function markAttendanceAction(input: {
 
     const company = await getCompanyForTenant(tenant.companyId);
     const workingHours = company?.workingHours ?? 8;
+    const latePolicy = await getCompanyLatePolicy(tenant.companyId);
     const checkInDate = input.checkIn
       ? combineDateTime(day, input.checkIn)
       : null;
@@ -92,7 +97,11 @@ export async function markAttendanceAction(input: {
         (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
       overtime = calcOvertime(workHours, workingHours);
     }
-    if (checkInDate && isLateCheckIn(checkInDate) && finalStatus === "PRESENT") {
+    if (
+      checkInDate &&
+      isLateCheckIn(checkInDate, latePolicy) &&
+      finalStatus === "PRESENT"
+    ) {
       finalStatus = "LATE";
     }
 
@@ -120,6 +129,7 @@ export async function markAttendanceAction(input: {
       },
     });
 
+    await syncTodayAttendanceLateStatuses(tenant.companyId);
     revalidateModule("attendance");
     return { ok: true };
   } catch {
@@ -173,6 +183,7 @@ export async function markAttendanceBulkAction(input: {
 
     const company = await getCompanyForTenant(tenant.companyId);
     const workingHours = company?.workingHours ?? 8;
+    const latePolicy = await getCompanyLatePolicy(tenant.companyId);
     const checkInDate = combineDateTime(day, input.checkIn);
     const checkOutDate = combineDateTime(day, input.checkOut);
 
@@ -184,7 +195,11 @@ export async function markAttendanceBulkAction(input: {
         (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
       overtime = calcOvertime(workHours, workingHours);
     }
-    if (checkInDate && isLateCheckIn(checkInDate) && finalStatus === "PRESENT") {
+    if (
+      checkInDate &&
+      isLateCheckIn(checkInDate, latePolicy) &&
+      finalStatus === "PRESENT"
+    ) {
       finalStatus = "LATE";
     }
 
@@ -208,6 +223,7 @@ export async function markAttendanceBulkAction(input: {
       ]);
     }
 
+    await syncTodayAttendanceLateStatuses(tenant.companyId);
     revalidateModule("attendance");
     return {
       ok: true,
