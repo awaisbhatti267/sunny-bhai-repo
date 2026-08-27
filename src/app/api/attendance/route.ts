@@ -55,18 +55,10 @@ export async function POST(req: Request) {
     ]);
     if (selfErr) return selfErr;
 
-    const day =
+    let day =
       typeof date === "string"
         ? parseLocalDateKey(date)
         : parseLocalDateKey(toLocalDateKey(date));
-
-    if (await hasApprovedLeaveOnDate(employeeId, day)) {
-      return apiError(
-        "Cannot mark attendance: employee has approved leave on this date",
-        409,
-        "CONFLICT"
-      );
-    }
 
     const company = await getCompanyForTenant(tenant.companyId);
     const workingHours = company?.workingHours ?? 8;
@@ -76,7 +68,7 @@ export async function POST(req: Request) {
     let spanHours: number | null = null;
     let finalStatus = status || "PRESENT";
 
-    const checkInDate = combineDateTime(day, checkIn);
+    let checkInDate = combineDateTime(day, checkIn);
     const checkOutDate = combineDateTime(day, checkOut);
 
     const me = await db.employee.findFirst({
@@ -101,6 +93,96 @@ export async function POST(req: Request) {
           "CONFLICT"
         );
       }
+    }
+
+    /**
+     * Self clock-out: always close the real open session (even if started days ago).
+     * Avoids orphan open rows when client sends today's date by mistake.
+     */
+    if (isSelf && checkOutDate) {
+      const openSession = await db.attendance.findFirst({
+        where: {
+          employeeId,
+          companyId: tenant.companyId,
+          checkIn: { not: null },
+          checkOut: null,
+        },
+        orderBy: { checkIn: "desc" },
+      });
+
+      if (openSession?.checkIn) {
+        day = openSession.date;
+        checkInDate = openSession.checkIn;
+
+        if (await hasApprovedLeaveOnDate(employeeId, day)) {
+          return apiError(
+            "Cannot mark attendance: employee has approved leave on this date",
+            409,
+            "CONFLICT"
+          );
+        }
+
+        spanHours =
+          (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
+        workHours = spanHours;
+        overtime = calcOvertime(workHours, workingHours);
+
+        if (
+          checkInDate &&
+          isLateCheckIn(checkInDate) &&
+          finalStatus === "PRESENT"
+        ) {
+          finalStatus = "LATE";
+        }
+
+        const attendance = await db.attendance.update({
+          where: { id: openSession.id },
+          data: {
+            companyId: tenant.companyId,
+            checkOut: checkOutDate,
+            workHours,
+            spanHours,
+            overtime,
+            status: finalStatus,
+            notes: notes || undefined,
+          },
+        });
+
+        await finalizePresenceOnCheckOut({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: attendance.id,
+          checkIn: checkInDate,
+          checkOut: checkOutDate,
+        });
+
+        const { syncOvertimeFromAttendance } = await import(
+          "@/lib/payroll-engine/sync-overtime"
+        );
+        await syncOvertimeFromAttendance({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: attendance.id,
+          checkIn: checkInDate,
+          checkOut: checkOutDate,
+        });
+
+        const fresh = await db.attendance.findUnique({
+          where: { id: attendance.id },
+        });
+
+        const { revalidateModule } = await import("@/lib/revalidate");
+        revalidateModule("attendance");
+        return Response.json({ success: true, attendance: fresh ?? attendance });
+      }
+    }
+
+    if (await hasApprovedLeaveOnDate(employeeId, day)) {
+      return apiError(
+        "Cannot mark attendance: employee has approved leave on this date",
+        409,
+        "CONFLICT"
+      );
     }
 
     if (checkInDate && checkOutDate) {

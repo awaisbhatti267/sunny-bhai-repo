@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { formatDate, getStatusColor } from "@/lib/utils";
+import { displayHoursFromPunch, formatDate, getStatusColor } from "@/lib/utils";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { findTodayOrOpenAttendance } from "@/lib/attendance-today";
@@ -9,6 +9,14 @@ type Props = {
   employeeId: string;
   companyId: string;
 };
+
+function formatClockTime(d: Date | string | null | undefined) {
+  if (!d) return "—";
+  return new Date(d).toLocaleTimeString("en-PK", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export async function EmployeeAttendanceEss({ employeeId }: Props) {
   const now = new Date();
@@ -37,6 +45,7 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
         checkIn: true,
         checkOut: true,
         workHours: true,
+        spanHours: true,
       },
       orderBy: { date: "desc" },
       take: 40,
@@ -71,17 +80,16 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-stretch">
-        {/* Today clock — primary action */}
         <div className="xl:col-span-5">
           <EmployeeClockCard
             employeeId={employeeId}
             todayStatus={todayRec?.status ?? null}
             checkIn={todayRec?.checkIn?.toISOString() ?? null}
             checkOut={todayRec?.checkOut?.toISOString() ?? null}
+            sessionDate={todayRec?.date ? todayRec.date.toISOString() : null}
           />
         </div>
 
-        {/* Stats + correction + month history */}
         <div className="flex min-h-0 flex-col gap-4 xl:col-span-7">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -135,21 +143,11 @@ export async function EmployeeAttendanceEss({ employeeId }: Props) {
                       {formatDate(r.date)}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {r.checkIn
-                        ? new Date(r.checkIn).toLocaleTimeString("en-PK", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "—"}
+                      {formatClockTime(r.checkIn)}
                       {" → "}
+                      {formatClockTime(r.checkOut)}
                       {r.checkOut
-                        ? new Date(r.checkOut).toLocaleTimeString("en-PK", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "—"}
-                      {r.workHours != null
-                        ? ` · ${r.workHours.toFixed(1)}h`
+                        ? ` · ${displayHoursFromPunch(r.checkIn, r.checkOut, r.spanHours, r.workHours)}`
                         : ""}
                     </p>
                   </div>

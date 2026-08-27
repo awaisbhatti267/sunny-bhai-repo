@@ -36,6 +36,7 @@ export default async function MarkAttendancePage() {
     status: string;
     checkIn: Date | null;
     checkOut: Date | null;
+    date?: Date;
   } | null = null;
 
   if (myEmployeeId) {
@@ -63,6 +64,9 @@ export default async function MarkAttendancePage() {
             todayStatus={todayRec?.status ?? null}
             checkIn={todayRec?.checkIn?.toISOString() ?? null}
             checkOut={todayRec?.checkOut?.toISOString() ?? null}
+            sessionDate={
+              todayRec?.date ? todayRec.date.toISOString() : null
+            }
           />
         </div>
       ) : (

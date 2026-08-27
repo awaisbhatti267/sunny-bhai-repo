@@ -16,29 +16,14 @@ function startOfLocalDayCompat(d = new Date()) {
   return startOfLocalDay(d);
 }
 
-async function findOpenAttendance(employeeId: string, companyId: string) {
-  return db.attendance.findFirst({
-    where: {
-      employeeId,
-      companyId,
-      checkIn: { not: null },
-      checkOut: null,
-    },
-    orderBy: { checkIn: "desc" },
-  });
-}
-
 async function resolveActiveAttendance(
-  companyId: string,
+  _companyId: string,
   employeeId: string,
-  day: Date
+  _day: Date
 ) {
-  const today = await db.attendance.findUnique({
-    where: { employeeId_date: { employeeId, date: day } },
-  });
-  if (today?.checkIn && !today.checkOut) return today;
-  if (today?.checkOut) return today;
-  return findOpenAttendance(employeeId, companyId);
+  // Must match EmployeeClockCard / findTodayOrOpenAttendance (open session wins)
+  const { findTodayOrOpenAttendance } = await import("@/lib/attendance-today");
+  return findTodayOrOpenAttendance(employeeId);
 }
 
 const presenceSettingsCache = new Map<
@@ -386,7 +371,10 @@ export async function startPresenceOnCheckIn(opts: {
   });
 }
 
-/** Close all segments and write activeHours / workHours on attendance. */
+/**
+ * Close presence segments. Display hours = wall clock (check-in → check-out).
+ * activeHours kept for analytics; workHours mirrors span so lists match the card.
+ */
 export async function finalizePresenceOnCheckOut(opts: {
   companyId: string;
   employeeId: string;
@@ -400,12 +388,17 @@ export async function finalizePresenceOnCheckOut(opts: {
     reason: "CHECKOUT",
   });
 
-  const day = startOfLocalDayCompat(opts.checkIn);
   const segments = await db.attendancePresenceSegment.findMany({
     where: {
       companyId: opts.companyId,
       employeeId: opts.employeeId,
-      startedAt: { gte: day },
+      OR: [
+        { attendanceId: opts.attendanceId },
+        {
+          attendanceId: null,
+          startedAt: { gte: opts.checkIn },
+        },
+      ],
     },
   });
 
@@ -422,14 +415,15 @@ export async function finalizePresenceOnCheckOut(opts: {
     (opts.checkOut.getTime() - opts.checkIn.getTime()) / (1000 * 60 * 60);
   const activeHours = activeSeconds / 3600;
   const { workingHours } = await companyPresenceSettings(opts.companyId);
-  const overtime = Math.max(0, activeHours - workingHours);
+  // Overtime from wall-clock span (same as what employee sees on the card)
+  const overtime = Math.max(0, spanHours - workingHours);
 
   await db.attendance.update({
     where: { id: opts.attendanceId },
     data: {
       spanHours,
       activeHours,
-      workHours: activeHours,
+      workHours: spanHours,
       overtime,
     },
   });

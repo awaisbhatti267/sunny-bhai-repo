@@ -1,5 +1,11 @@
 import { db } from "@/lib/db";
-import { formatDate, formatDateTime, getStatusColor } from "@/lib/utils";
+import {
+  displayHoursFromPunch,
+  formatDate,
+  formatDateTime,
+  formatWorkHours,
+  getStatusColor,
+} from "@/lib/utils";
 import Link from "next/link";
 import { Plus, Calendar } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
@@ -14,6 +20,7 @@ import {
   isEmployeeRole,
 } from "@/lib/tenant";
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
+import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 
 export async function AttendanceContent({
   searchParams,
@@ -39,25 +46,25 @@ export async function AttendanceContent({
       <EmployeeAttendanceEss employeeId={myId} companyId={tenant.companyId} />
     );
   }
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayLocalKey();
 
   let whereClause: { date: { gte: Date; lte: Date } };
   let displayLabel = "";
 
   if (params.from || params.to) {
-    // Date range mode
-    const fromDate = params.from ? new Date(params.from) : new Date("2000-01-01");
-    const toDate = params.to ? new Date(params.to) : new Date();
+    const fromDate = params.from
+      ? parseLocalDateKey(params.from)
+      : new Date("2000-01-01");
+    const toDate = params.to ? parseLocalDateKey(params.to) : new Date();
     fromDate.setHours(0, 0, 0, 0);
     toDate.setHours(23, 59, 59, 999);
     whereClause = { date: { gte: fromDate, lte: toDate } };
     displayLabel = `${params.from ?? "start"} to ${params.to ?? "today"}`;
   } else {
-    // Single date mode (default today)
     const dateStr = params.date ?? today;
-    const sel = new Date(dateStr);
-    const start = new Date(sel); start.setHours(0, 0, 0, 0);
-    const end = new Date(sel); end.setHours(23, 59, 59, 999);
+    const start = parseLocalDateKey(dateStr);
+    const end = new Date(start);
+    end.setHours(23, 59, 59, 999);
     whereClause = { date: { gte: start, lte: end } };
     displayLabel = dateStr;
   }
@@ -73,6 +80,7 @@ export async function AttendanceContent({
         checkIn: true,
         checkOut: true,
         workHours: true,
+        spanHours: true,
         overtime: true,
         status: true,
         employee: {
@@ -98,7 +106,9 @@ export async function AttendanceContent({
   ]);
 
   const countByStatus = Object.fromEntries(statusGroups.map(g => [g.status, g._count._all]));
-  const present = countByStatus["PRESENT"] ?? 0;
+  // Present card = anyone who showed up (on time or late). Late card stays LATE-only.
+  const present =
+    (countByStatus["PRESENT"] ?? 0) + (countByStatus["LATE"] ?? 0);
   const absent  = countByStatus["ABSENT"] ?? 0;
   const late    = countByStatus["LATE"] ?? 0;
   const wfh     = countByStatus["WORK_FROM_HOME"] ?? 0;
@@ -195,8 +205,21 @@ export async function AttendanceContent({
                 <td className="px-4 py-3 text-slate-600">{a.employee.department.name}</td>
                 <td className="px-4 py-3 text-slate-600">{a.checkIn ? formatDateTime(a.checkIn) : "—"}</td>
                 <td className="px-4 py-3 text-slate-600">{a.checkOut ? formatDateTime(a.checkOut) : "—"}</td>
-                <td className="px-4 py-3 text-slate-600">{a.workHours ? `${a.workHours.toFixed(1)}h` : "—"}</td>
-                <td className="px-4 py-3 text-slate-600">{a.overtime ? `+${a.overtime.toFixed(1)}h` : "—"}</td>
+                <td className="px-4 py-3 text-slate-600">
+                  {a.checkOut
+                    ? displayHoursFromPunch(
+                        a.checkIn,
+                        a.checkOut,
+                        a.spanHours,
+                        a.workHours
+                      )
+                    : "—"}
+                </td>
+                <td className="px-4 py-3 text-slate-600">
+                  {a.overtime != null && a.overtime > 0
+                    ? `+${formatWorkHours(a.overtime)}`
+                    : "—"}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusColor(a.status)}`}>
                     {a.status.replace(/_/g, " ")}

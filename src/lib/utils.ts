@@ -33,6 +33,46 @@ export function formatDateTime(date: Date | string | null | undefined) {
   }).format(new Date(date));
 }
 
+/** Wall-clock work length: "7h 30m" (never cryptic 0.4h). */
+export function formatWorkHours(hours: number | null | undefined): string {
+  if (hours == null || Number.isNaN(hours)) return "—";
+  const totalMins = Math.max(0, Math.round(hours * 60));
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  if (h === 0 && m === 0) return "0m";
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+/** Prefer span (check-in → check-out); fall back to workHours. */
+export function displayAttendanceHours(
+  spanHours: number | null | undefined,
+  workHours?: number | null | undefined
+): string {
+  return formatWorkHours(spanHours ?? workHours);
+}
+
+/**
+ * Same times as the clock card: wall clock from check-in → check-out.
+ * Ignores stale tiny workHours left by older presence logic.
+ */
+export function displayHoursFromPunch(
+  checkIn: Date | string | null | undefined,
+  checkOut: Date | string | null | undefined,
+  spanHours?: number | null,
+  workHours?: number | null
+): string {
+  if (checkIn && checkOut) {
+    const a = new Date(checkIn).getTime();
+    const b = new Date(checkOut).getTime();
+    if (!Number.isNaN(a) && !Number.isNaN(b) && b >= a) {
+      return formatWorkHours((b - a) / (1000 * 60 * 60));
+    }
+  }
+  return displayAttendanceHours(spanHours, workHours);
+}
+
 export function getInitials(name: string) {
   return name
     .split(" ")

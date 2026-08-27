@@ -1,7 +1,24 @@
 import { db } from "@/lib/db";
 import { startOfLocalDay } from "@/lib/dates";
 
-/** Today's row, or any open check-in (no checkout) — survives UTC date mismatch. */
+const attendanceSelect = {
+  id: true,
+  status: true,
+  checkIn: true,
+  checkOut: true,
+  workHours: true,
+  spanHours: true,
+  activeHours: true,
+  date: true,
+  companyId: true,
+} as const;
+
+/**
+ * Same rule everywhere (card / presence / mark):
+ * 1) Today's open session
+ * 2) Any older open session (forgot checkout)
+ * 3) Today's completed row
+ */
 export async function findTodayOrOpenAttendance(employeeId: string) {
   const dayStart = startOfLocalDay();
   const dayEnd = new Date(dayStart);
@@ -12,14 +29,7 @@ export async function findTodayOrOpenAttendance(employeeId: string) {
       employeeId,
       date: { gte: dayStart, lte: dayEnd },
     },
-    select: {
-      id: true,
-      status: true,
-      checkIn: true,
-      checkOut: true,
-      workHours: true,
-      date: true,
-    },
+    select: attendanceSelect,
   });
 
   if (todayRec?.checkIn && !todayRec.checkOut) {
@@ -33,14 +43,7 @@ export async function findTodayOrOpenAttendance(employeeId: string) {
       checkOut: null,
     },
     orderBy: { checkIn: "desc" },
-    select: {
-      id: true,
-      status: true,
-      checkIn: true,
-      checkOut: true,
-      workHours: true,
-      date: true,
-    },
+    select: attendanceSelect,
   });
 
   if (openRec) return openRec;

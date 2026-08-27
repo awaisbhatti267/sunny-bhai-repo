@@ -12,6 +12,8 @@ type Props = {
   todayStatus: string | null;
   checkIn: string | null;
   checkOut: string | null;
+  /** Attendance row date (ISO) — may differ from calendar today if open overnight */
+  sessionDate?: string | null;
 };
 
 function nowTime() {
@@ -31,6 +33,7 @@ export function EmployeeClockCard({
   todayStatus,
   checkIn: initialCheckIn,
   checkOut: initialCheckOut,
+  sessionDate: initialSessionDate = null,
 }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -41,10 +44,15 @@ export function EmployeeClockCard({
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [tracking, setTracking] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [sessionDateKey, setSessionDateKey] = useState(
+    initialSessionDate
+      ? toLocalDateKey(initialSessionDate)
+      : todayLocalKey()
+  );
   const checkInRef = useRef(initialCheckIn);
   const sessionBaseRef = useRef(0);
   const sessionBaseAtRef = useRef(0);
-  const sessionDateRef = useRef(todayLocalKey());
+  const sessionDateRef = useRef(sessionDateKey);
   const today = todayLocalKey();
 
   const applyPresence = useCallback(
@@ -68,9 +76,13 @@ export function EmployeeClockCard({
       if (typeof data.tracking === "boolean") setTracking(data.tracking);
       if (typeof data.paused === "boolean") setPaused(data.paused);
       if (data.attendance?.date) {
-        sessionDateRef.current = toLocalDateKey(data.attendance.date);
+        const key = toLocalDateKey(data.attendance.date);
+        sessionDateRef.current = key;
+        setSessionDateKey(key);
       } else if (data.attendance?.checkIn) {
-        sessionDateRef.current = toLocalDateKey(data.attendance.checkIn);
+        const key = toLocalDateKey(data.attendance.checkIn);
+        sessionDateRef.current = key;
+        setSessionDateKey(key);
       }
       if (data.attendance?.checkIn) {
         const ci =
@@ -80,12 +92,16 @@ export function EmployeeClockCard({
         setCheckIn(ci);
         checkInRef.current = ci;
       }
-      if (data.attendance?.checkOut) {
-        setCheckOut(
-          typeof data.attendance.checkOut === "string"
-            ? data.attendance.checkOut
-            : new Date(data.attendance.checkOut).toISOString()
-        );
+      if (data.attendance) {
+        if (data.attendance.checkOut) {
+          setCheckOut(
+            typeof data.attendance.checkOut === "string"
+              ? data.attendance.checkOut
+              : new Date(data.attendance.checkOut).toISOString()
+          );
+        } else {
+          setCheckOut(null);
+        }
       }
       if (data.attendance?.status) setStatus(data.attendance.status);
     },
@@ -226,6 +242,8 @@ export function EmployeeClockCard({
       setCheckIn(ci);
       checkInRef.current = ci;
       setCheckOut(null);
+      sessionDateRef.current = today;
+      setSessionDateKey(today);
       setSessionSeconds(0);
       setTracking(true);
       setPaused(false);
@@ -262,11 +280,27 @@ export function EmployeeClockCard({
             </p>
             <h2 className="text-xl font-bold mt-1">My Attendance</h2>
             <p className="text-sm text-blue-100 mt-1">
-              {new Date().toLocaleDateString("en-PK", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              })}
+              {(() => {
+                const key = sessionDateKey || today;
+                const labelDate =
+                  key === today
+                    ? new Date()
+                    : new Date(
+                        Number(key.slice(0, 4)),
+                        Number(key.slice(5, 7)) - 1,
+                        Number(key.slice(8, 10))
+                      );
+                return labelDate.toLocaleDateString("en-PK", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                });
+              })()}
+              {sessionDateKey !== today && checkIn && !checkOut ? (
+                <span className="block text-[11px] text-amber-200 mt-0.5">
+                  Open session from earlier day — clock out to finish
+                </span>
+              ) : null}
             </p>
           </div>
           <span
