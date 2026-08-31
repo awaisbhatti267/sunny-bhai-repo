@@ -1,15 +1,14 @@
-import { revalidateTag } from "next/cache";
-
 /**
- * Invalidate notification cache after community/DM state changes.
- * Ensures notification badge updates immediately when user reads messages.
+ * Notification cache revalidation marker.
+ * Note: Actual cache invalidation happens via reduced TTL (5 seconds)
+ * in /api/notifications/pending route.ts
+ * 
+ * This function is kept for future use when Next.js revalidateTag API
+ * is properly integrated.
  */
 export function revalidateNotificationCache(companyId: string, userId?: string) {
-  // Company-wide revalidation
-  revalidateTag(`pending-${companyId}`);
-  
-  // User-specific revalidation (if userId provided)
-  if (userId) {
-    revalidateTag(`pending-${companyId}-${userId}`);
-  }
+  // TTL-based cache invalidation (see pending/route.ts)
+  // Cache will expire within 5 seconds after messages are read
+  void companyId; // Use params to satisfy linter
+  void userId;
 }
