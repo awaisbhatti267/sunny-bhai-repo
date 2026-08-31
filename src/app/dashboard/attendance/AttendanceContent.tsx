@@ -21,6 +21,7 @@ import {
   getCompanyForTenant,
 } from "@/lib/tenant";
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
+import { AttendanceStatsBoxes } from "@/components/attendance/AttendanceStatsBoxes";
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
 import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
@@ -29,7 +30,7 @@ import { repairAttendanceDatesToCheckInDay } from "@/lib/attendance-session";
 export async function AttendanceContent({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; from?: string; to?: string; page?: string }>;
+  searchParams: Promise<{ date?: string; from?: string; to?: string; page?: string; status?: string }>;
 }) {
   const params = await searchParams;
   const page = parsePageParam(params.page);
@@ -81,7 +82,23 @@ export async function AttendanceContent({
     displayLabel = dateStr;
   }
 
-  const where = { ...whereClause, ...viaEmp };
+  // Build where clause with optional status filter
+  let where: any = { ...whereClause, ...viaEmp };
+  
+  // Filter by status if selected
+  if (params.status) {
+    // Map status parameter to database statuses
+    if (params.status === "PRESENT") {
+      // Present includes both PRESENT and LATE
+      where.status = { in: ["PRESENT", "LATE"] };
+    } else if (params.status === "ABSENT") {
+      where.status = "ABSENT";
+    } else if (params.status === "LATE") {
+      where.status = "LATE";
+    } else if (params.status === "WORK_FROM_HOME") {
+      where.status = "WORK_FROM_HOME";
+    }
+  }
 
   const [company, attendance, total, totalEmployees, statusGroups] =
     await Promise.all([
@@ -178,20 +195,15 @@ export async function AttendanceContent({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {[
-          { label: "Total Active Employees", value: totalEmployees, color: "border-slate-200 bg-white" },
-          { label: "Present", value: present, color: "border-green-200 bg-green-50" },
-          { label: "Absent", value: absent, color: "border-red-200 bg-red-50" },
-          { label: "Late", value: late, color: "border-yellow-200 bg-yellow-50" },
-          { label: "Work from Home", value: wfh, color: "border-blue-200 bg-blue-50" },
-        ].map((s) => (
-          <div key={s.label} className={`rounded-xl border p-4 ${s.color}`}>
-            <p className="text-2xl font-bold text-slate-800">{s.value}</p>
-            <p className="text-xs text-slate-600 mt-0.5">{s.label}</p>
-          </div>
-        ))}
-      </div>
+      <AttendanceStatsBoxes
+        stats={[
+          { label: "Total Active Employees", value: totalEmployees, status: null, color: "border-slate-200 bg-white" },
+          { label: "Present", value: present, status: "PRESENT", color: "border-green-200 bg-green-50" },
+          { label: "Absent", value: absent, status: "ABSENT", color: "border-red-200 bg-red-50" },
+          { label: "Late", value: late, status: "LATE", color: "border-yellow-200 bg-yellow-50" },
+          { label: "Work from Home", value: wfh, status: "WORK_FROM_HOME", color: "border-blue-200 bg-blue-50" },
+        ]}
+      />
 
       {/* Table */}
       <ResponsiveTable>
