@@ -82,10 +82,13 @@ export async function AttendanceContent({
     displayLabel = dateStr;
   }
 
-  // Build where clause with optional status filter
+  // Build where clause for table (with optional status filter)
   let where: any = { ...whereClause, ...viaEmp };
   
-  // Filter by status if selected
+  // Build base where (without status filter) for stats
+  const baseWhere = { ...whereClause, ...viaEmp };
+  
+  // Filter by status if selected (only for table display)
   if (params.status) {
     // Map status parameter to database statuses
     if (params.status === "PRESENT") {
@@ -131,7 +134,7 @@ export async function AttendanceContent({
       db.employee.count({ where: { status: "ACTIVE", ...empW } }),
       db.attendance.groupBy({
         by: ["status"],
-        where,
+        where: baseWhere,
         _count: { _all: true },
       }),
     ]);
