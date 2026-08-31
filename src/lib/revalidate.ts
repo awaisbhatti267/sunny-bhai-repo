@@ -20,7 +20,8 @@ export type RevalidateModule =
   | "reports"
   | "performance"
   | "separation"
-  | "community";
+  | "community"
+  | "invoices";
 
 const MODULE_PATHS: Record<RevalidateModule, string[]> = {
   leave: ["/dashboard/leave"],
@@ -43,6 +44,7 @@ const MODULE_PATHS: Record<RevalidateModule, string[]> = {
   performance: ["/dashboard/performance"],
   separation: ["/dashboard/separation"],
   community: ["/dashboard/community"],
+  invoices: ["/dashboard/invoices"],
 };
 
 /** Invalidate RSC segments for a module (and optional detail path). */

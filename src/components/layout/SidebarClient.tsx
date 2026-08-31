@@ -31,6 +31,7 @@ import {
   ClipboardList,
   Wallet,
   UserRound,
+  FileStack,
   X,
 } from "lucide-react";
 import type { SidebarIconKey, SidebarNavGroup } from "./sidebar-nav";
@@ -61,6 +62,7 @@ const ICONS: Record<SidebarIconKey, ComponentType<{ className?: string }>> = {
   ClipboardList,
   Wallet,
   UserRound,
+  FileStack,
 };
 
 type Props = {

@@ -21,7 +21,8 @@ export type SidebarIconKey =
   | "Fingerprint"
   | "ClipboardList"
   | "Wallet"
-  | "UserRound";
+  | "UserRound"
+  | "FileStack";
 
 export type SidebarNavItem = {
   href: string;
@@ -104,6 +105,11 @@ export const SIDEBAR_NAV: SidebarNavGroup[] = [
     label: "Admin",
     items: [
       { href: "/dashboard/alerts", label: "Alerts", icon: "Bell" },
+      {
+        href: "/dashboard/invoices",
+        label: "Invoices & Quotations",
+        icon: "FileStack",
+      },
       { href: "/dashboard/reports", label: "Reports", icon: "BarChart3" },
       { href: "/dashboard/settings", label: "Settings", icon: "Settings" },
       {

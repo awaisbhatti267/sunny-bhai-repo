@@ -80,6 +80,7 @@ model Company {
   overtimeRecords OvertimeRecord[]
   payrollAdjustments PayrollAdjustment[]
   payrollAuditLogs PayrollAuditLog[]
+  companyInvoiceDocs CompanyInvoiceDoc[]
 }
 
 model User {
@@ -104,6 +105,7 @@ model User {
   directConversationMemberships DirectConversationMember[]
   directMessages DirectMessage[]
   passwordResetTokens PasswordResetToken[]
+  companyInvoiceDocsUploaded CompanyInvoiceDoc[]
 
   @@index([companyId])
   @@index([companyId, role])
@@ -1178,4 +1180,32 @@ model PayrollAuditLog {
 
   @@index([companyId, createdAt])
   @@index([entityType, entityId])
+}
+
+/// Company invoice / quotation library (SUPER_ADMIN). Files in Supabase documents bucket.
+model CompanyInvoiceDoc {
+  id           String   @id @default(cuid())
+  companyId    String
+  /// INVOICE | QUOTATION
+  type         String
+  title        String
+  clientName   String
+  docNumber    String?
+  docDate      DateTime?
+  amount       Float?
+  currency     String?
+  notes        String?
+  fileName     String
+  fileUrl      String
+  storagePath  String
+  mimeType     String   @default("application/pdf")
+  uploadedById String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([companyId, type, docDate])
+  @@index([companyId, clientName])
+  @@index([companyId, createdAt])
 }

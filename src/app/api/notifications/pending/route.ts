@@ -7,7 +7,14 @@ function cachedPending(companyId: string, role: string, userId: string) {
   return unstable_cache(
     () => getPendingApprovals({ companyId, role, userId }),
     ["pending-inbox", companyId, role, userId],
-    { revalidate: 30, tags: ["pending-inbox", `pending-${companyId}`] }
+    { 
+      revalidate: 30, 
+      tags: [
+        "pending-inbox",
+        `pending-${companyId}`,
+        `pending-${companyId}-${userId}` // User-specific for granular invalidation
+      ] 
+    }
   )();
 }
 

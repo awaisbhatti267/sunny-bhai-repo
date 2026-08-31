@@ -1,0 +1,12 @@
+---
+description: Always ask before git push or GitHub publish
+alwaysApply: true
+---
+
+# GitHub push — ask first
+
+Never run `git push`, `gh pr create`, or publish to a remote unless the user explicitly asked to push/publish **in that message**.
+
+- Code fixes and commits: only when the user asks to commit, or clearly asks to ship to GitHub.
+- If work is ready for GitHub but they did not say "push", ask: “Push to GitHub?” and wait.
+- Past pushes already done are fine; this applies to all future pushes.
