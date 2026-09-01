@@ -221,16 +221,6 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
               options={[
                 { value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }, { value: "ON_LEAVE", label: "On Leave" },
               ]} />
-            
-            <div className="md:col-span-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-sm text-blue-700">
-              <p><strong>How Task Assignment Works:</strong></p>
-              <ul className="mt-1.5 space-y-1 text-xs text-blue-600">
-                <li>✓ Position title determines who CAN assign tasks (e.g., "Project Manager", "Team Lead")</li>
-                <li>✓ "Reporting Manager" sets who reports to them</li>
-                <li>✓ They can assign tasks only to direct reports + themselves</li>
-              </ul>
-            </div>
-
             <SelectField label="Reporting Manager" value={form.managerId} onChange={v => set("managerId", v)}
               options={[{ value: "", label: "None / Self" }, ...managers.map(m => ({ value: m.id, label: `${m.firstName} ${m.lastName} (${m.empCode})` }))]} />
             <Field

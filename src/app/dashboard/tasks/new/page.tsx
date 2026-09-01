@@ -68,11 +68,6 @@ export default async function NewTaskPage() {
             your team members&apos; employee profiles.
           </p>
         )}
-        {canAssignTeam && assignees.length > 1 && (
-          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mt-3">
-            <strong>✓ Task assignment active:</strong> You can assign tasks to yourself and {assignees.length - 1} team member(s) who report to you.
-          </p>
-        )}
       </div>
       <TaskForm
         employees={

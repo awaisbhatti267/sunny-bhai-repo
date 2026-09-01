@@ -21,22 +21,56 @@ import {
   getCompanyForTenant,
 } from "@/lib/tenant";
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
-import { AttendanceStatsBoxes } from "@/components/attendance/AttendanceStatsBoxes";
+import { EmployeeSearchDropdown } from "@/components/attendance/EmployeeSearchDropdown";
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
 import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
 import { repairAttendanceDatesToCheckInDay } from "@/lib/attendance-session";
 
+function buildAttendanceQuery(
+  base: Record<string, string | undefined>,
+  updates: Record<string, string | undefined>
+) {
+  const qs = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(base)) {
+    if (!value || key === "status" || key === "employeeId" || key === "page") continue;
+    qs.set(key, value);
+  }
+
+  for (const [key, value] of Object.entries(updates)) {
+    if (!value) {
+      qs.delete(key);
+      continue;
+    }
+    qs.set(key, value);
+  }
+
+  const query = qs.toString();
+  return query ? `?${query}` : "";
+}
+
 export async function AttendanceContent({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; from?: string; to?: string; page?: string; status?: string }>;
+  searchParams: Promise<{
+    date?: string;
+    from?: string;
+    to?: string;
+    page?: string;
+    status?: string;
+    employeeId?: string;
+  }>;
 }) {
   const params = await searchParams;
   const page = parsePageParam(params.page);
   const tenant = await getTenant();
   const viaEmp = viaEmployee(tenant?.companyId ?? null);
   const empW = employeeTenantWhere(tenant?.companyId ?? null);
+  const selectedStatus = params.status && ["PRESENT", "ABSENT", "LATE", "WORK_FROM_HOME"].includes(params.status)
+    ? params.status
+    : null;
+  const selectedEmployeeId = params.employeeId && params.employeeId !== "all" ? params.employeeId : null;
 
   // Fix multi-day rows stuck on wrong date + LATE/PRESENT vs payroll start
   if (tenant?.companyId) {
@@ -82,32 +116,27 @@ export async function AttendanceContent({
     displayLabel = dateStr;
   }
 
-  // Build where clause for table (with optional status filter)
-  let where: any = { ...whereClause, ...viaEmp };
-  
-  // Build base where (without status filter) for stats
-  const baseWhere = { ...whereClause, ...viaEmp };
-  
-  // Filter by status if selected (only for table display)
-  if (params.status) {
-    // Map status parameter to database statuses
-    if (params.status === "PRESENT") {
-      // Present includes both PRESENT and LATE
-      where.status = { in: ["PRESENT", "LATE"] };
-    } else if (params.status === "ABSENT") {
-      where.status = "ABSENT";
-    } else if (params.status === "LATE") {
-      where.status = "LATE";
-    } else if (params.status === "WORK_FROM_HOME") {
-      where.status = "WORK_FROM_HOME";
-    }
-  }
+  const where = { ...whereClause, ...viaEmp };
 
-  const [company, attendance, total, totalEmployees, statusGroups] =
+  const [company, employees, attendance, total, totalEmployees, statusGroups] =
     await Promise.all([
       getCompanyForTenant(tenant?.companyId ?? null),
+      db.employee.findMany({
+        where: { ...empW, status: "ACTIVE" },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          empCode: true,
+        },
+        orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      }),
       db.attendance.findMany({
-        where,
+        where: {
+          ...where,
+          ...(selectedStatus ? { status: selectedStatus } : {}),
+          ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
+        },
         select: {
           id: true,
           date: true,
@@ -117,6 +146,7 @@ export async function AttendanceContent({
           spanHours: true,
           overtime: true,
           status: true,
+          employeeId: true,
           employee: {
             select: {
               firstName: true,
@@ -130,24 +160,117 @@ export async function AttendanceContent({
         take: PAGE_SIZE,
         skip: pageSkip(page),
       }),
-      db.attendance.count({ where }),
+      db.attendance.count({
+        where: {
+          ...where,
+          ...(selectedStatus ? { status: selectedStatus } : {}),
+          ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
+        },
+      }),
       db.employee.count({ where: { status: "ACTIVE", ...empW } }),
       db.attendance.groupBy({
         by: ["status"],
-        where: baseWhere,
+        where: {
+          ...where,
+          ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
+        },
         _count: { _all: true },
       }),
     ]);
 
   const timeZone = resolveCompanyTimezone(company?.timezone);
 
+  const dateKeysInRange = (() => {
+    const effectiveDate = params.date ?? params.from ?? params.to ?? today;
+    const start = params.from
+      ? parseLocalDateKey(params.from)
+      : parseLocalDateKey(effectiveDate);
+    const end = params.to
+      ? parseLocalDateKey(params.to)
+      : parseLocalDateKey(effectiveDate);
+
+    const dates: string[] = [];
+    const cursor = new Date(start);
+    cursor.setHours(0, 0, 0, 0);
+    const endDate = new Date(end);
+    endDate.setHours(23, 59, 59, 999);
+
+    while (cursor <= endDate) {
+      const value = new Date(cursor);
+      dates.push(value.toISOString().slice(0, 10));
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    return dates;
+  })();
+
+  const synthesizedAbsentRows = selectedStatus === "ABSENT"
+    ? dateKeysInRange.length > 0
+      ? dateKeysInRange.flatMap((dateKey) => {
+          const employeePool = selectedEmployeeId
+            ? employees.filter((employee) => employee.id === selectedEmployeeId)
+            : employees;
+          const existingKeys = new Set(
+            attendance.map((row) => `${row.employeeId}:${new Date(row.date).toISOString().slice(0, 10)}`)
+          );
+
+          return employeePool
+            .filter((employee) => !existingKeys.has(`${employee.id}:${dateKey}`))
+            .map((employee) => ({
+              id: `absent-synthetic-${employee.id}-${dateKey}`,
+              date: new Date(`${dateKey}T00:00:00`),
+              checkIn: null,
+              checkOut: null,
+              workHours: null,
+              spanHours: null,
+              overtime: null,
+              status: "ABSENT",
+              employeeId: employee.id,
+              employee: {
+                firstName: employee.firstName,
+                lastName: employee.lastName,
+                empCode: employee.empCode,
+                department: { name: "—" },
+              },
+            }));
+        })
+      : []
+    : [];
+
+  const visibleAttendance = selectedStatus === "ABSENT"
+    ? Array.from(
+        new Map(
+          [...attendance, ...synthesizedAbsentRows].map((row) => [
+            `${row.employeeId}:${new Date(row.date).toISOString().slice(0, 10)}`,
+            row,
+          ])
+        ).values()
+      ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    : attendance;
+
+  const visibleTotal = selectedStatus === "ABSENT" ? visibleAttendance.length : total;
+
   const countByStatus = Object.fromEntries(statusGroups.map(g => [g.status, g._count._all]));
-  // Present card = anyone who showed up (on time or late). Late card stays LATE-only.
-  const present =
-    (countByStatus["PRESENT"] ?? 0) + (countByStatus["LATE"] ?? 0);
-  const absent  = countByStatus["ABSENT"] ?? 0;
-  const late    = countByStatus["LATE"] ?? 0;
-  const wfh     = countByStatus["WORK_FROM_HOME"] ?? 0;
+
+  // Requested logic: present includes on-time + late, absent stays absent, late stays late-only.
+  const present = (countByStatus["PRESENT"] ?? 0) + (countByStatus["LATE"] ?? 0);
+  const late = countByStatus["LATE"] ?? 0;
+  const wfh = countByStatus["WORK_FROM_HOME"] ?? 0;
+  const absent = Math.max(
+    countByStatus["ABSENT"] ?? 0,
+    Math.max(0, totalEmployees - present - wfh)
+  );
+
+  const statusCards = [
+    { key: "PRESENT", label: "Present", value: present, style: "border-emerald-200 bg-emerald-50" },
+    { key: "ABSENT", label: "Absent", value: absent, style: "border-red-200 bg-red-50" },
+    { key: "LATE", label: "Late", value: late, style: "border-yellow-200 bg-yellow-50" },
+  ];
+
+  const clearFiltersHref = buildAttendanceQuery(
+    { date: params.date, from: params.from, to: params.to },
+    { status: undefined, employeeId: undefined, page: undefined }
+  );
 
   return (
     <div className="space-y-5">
@@ -191,22 +314,89 @@ export async function AttendanceContent({
         </div>
       </div>
 
-      {/* Date Range Filter */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-3">
-        <span className="text-xs font-medium text-slate-500">Date Range:</span>
-        <DateRangeFilter from={params.from} to={params.to} />
-      </div>
+      <form method="get" className="bg-white border border-slate-200 rounded-xl p-3">
+        <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-3">
+          <div className="flex flex-1 flex-wrap items-end gap-3">
+            <EmployeeSearchDropdown
+              employees={employees.map((employee) => ({
+                id: employee.id,
+                firstName: employee.firstName,
+                lastName: employee.lastName,
+                empCode: employee.empCode,
+              }))}
+              selectedEmployeeId={selectedEmployeeId}
+            />
 
-      {/* Stats */}
-      <AttendanceStatsBoxes
-        stats={[
-          { label: "Total Active Employees", value: totalEmployees, status: null, color: "border-slate-200 bg-white" },
-          { label: "Present", value: present, status: "PRESENT", color: "border-green-200 bg-green-50" },
-          { label: "Absent", value: absent, status: "ABSENT", color: "border-red-200 bg-red-50" },
-          { label: "Late", value: late, status: "LATE", color: "border-yellow-200 bg-yellow-50" },
-          { label: "Work from Home", value: wfh, status: "WORK_FROM_HOME", color: "border-blue-200 bg-blue-50" },
-        ]}
-      />
+            <div className="flex flex-col min-w-[150px] xl:w-[170px]">
+              <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">From</label>
+              <input
+                type="date"
+                name="from"
+                defaultValue={params.from ?? ""}
+                className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="flex flex-col min-w-[150px] xl:w-[170px]">
+              <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">To</label>
+              <input
+                type="date"
+                name="to"
+                defaultValue={params.to ?? ""}
+                className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+          </div>
+
+          <div className="flex items-center gap-2 xl:ml-auto">
+            {params.date && <input type="hidden" name="date" value={params.date} />}
+            <button type="submit" className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+              Apply
+            </button>
+            {(selectedStatus || selectedEmployeeId || params.from || params.to) && (
+              <Link
+                href={clearFiltersHref || "/dashboard/attendance"}
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+              >
+                Clear
+              </Link>
+            )}
+          </div>
+        </div>
+      </form>
+
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        {[
+          { label: "Total Active Employees", value: totalEmployees, color: "border-slate-200 bg-white", href: buildAttendanceQuery({ date: params.date, from: params.from, to: params.to }, { status: undefined, employeeId: undefined, page: undefined }) || "/dashboard/attendance" },
+          ...statusCards.map((s) => ({
+            label: s.label,
+            value: s.value,
+            color: s.style,
+            href: buildAttendanceQuery(
+              { date: params.date, from: params.from, to: params.to, status: selectedStatus ?? undefined, employeeId: selectedEmployeeId ?? undefined },
+              { status: s.key, employeeId: selectedEmployeeId ?? undefined, page: undefined }
+            ) || "/dashboard/attendance",
+          })),
+          { label: "Work from Home", value: wfh, color: "border-blue-200 bg-blue-50", href: buildAttendanceQuery(
+            { date: params.date, from: params.from, to: params.to, status: selectedStatus ?? undefined, employeeId: selectedEmployeeId ?? undefined },
+            { status: "WORK_FROM_HOME", employeeId: selectedEmployeeId ?? undefined, page: undefined }
+          ) || "/dashboard/attendance" },
+        ].map((s) => {
+          const isActive = selectedStatus === "PRESENT" && s.label === "Present" || selectedStatus === "ABSENT" && s.label === "Absent" || selectedStatus === "LATE" && s.label === "Late" || selectedStatus === "WORK_FROM_HOME" && s.label === "Work from Home";
+
+          return (
+            <Link
+              key={s.label}
+              href={s.href}
+              className={`rounded-xl border p-4 transition-all ${s.color} ${isActive ? "ring-2 ring-blue-500 ring-offset-1" : "hover:-translate-y-0.5 hover:shadow-sm"}`}
+            >
+              <p className="text-2xl font-bold text-slate-800">{s.value}</p>
+              <p className="text-xs text-slate-600 mt-0.5">{s.label}</p>
+            </Link>
+          );
+        })}
+      </div>
 
       {/* Table */}
       <ResponsiveTable>
@@ -219,7 +409,7 @@ export async function AttendanceContent({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {attendance.map((a) => (
+            {visibleAttendance.map((a) => (
               <tr key={a.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3 text-slate-500 text-xs">{formatDate(a.date, timeZone)}</td>
                 <td className="px-4 py-3">
@@ -260,7 +450,7 @@ export async function AttendanceContent({
             ))}
           </tbody>
         </table>
-        {attendance.length === 0 && (
+        {visibleAttendance.length === 0 && (
           <div className="text-center py-12 text-slate-500">
             <p className="font-medium">No attendance records for this period</p>
           </div>
@@ -270,7 +460,7 @@ export async function AttendanceContent({
       <PaginationBar
         basePath="/dashboard/attendance"
         page={page}
-        total={total}
+        total={visibleTotal}
         params={{ date: params.date, from: params.from, to: params.to }}
       />
     </div>

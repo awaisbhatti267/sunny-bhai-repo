@@ -1,7 +1,6 @@
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
 import { markDmRead } from "@/lib/community-dm";
-import { revalidateNotificationCache } from "@/lib/revalidate-notifications";
 import { parseBody, serverError } from "@/lib/validate";
 import { communityMessageSchema } from "@/lib/validators";
 
@@ -65,7 +64,6 @@ export async function GET(
       });
       if (messages.length > 0) {
         void markDmRead(conversationId, tenant.userId);
-        void revalidateNotificationCache(tenant.companyId, tenant.userId);
       }
       return Response.json({
         success: true,
@@ -82,7 +80,6 @@ export async function GET(
     });
 
     void markDmRead(conversationId, tenant.userId);
-    void revalidateNotificationCache(tenant.companyId, tenant.userId);
 
     return Response.json({
       success: true,
@@ -139,7 +136,6 @@ export async function POST(
     ]);
 
     void markDmRead(conversationId, tenant.userId);
-    void revalidateNotificationCache(tenant.companyId, tenant.userId);
 
     return Response.json({ success: true, message });
   } catch (err) {

@@ -1,7 +1,6 @@
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
 import { markChannelRead } from "@/lib/community";
-import { revalidateNotificationCache } from "@/lib/revalidate-notifications";
 import { parseBody, serverError } from "@/lib/validate";
 import { communityMessageSchema } from "@/lib/validators";
 
@@ -69,7 +68,6 @@ export async function GET(
       });
       if (messages.length > 0) {
         void markChannelRead(channelId, tenant.userId);
-        void revalidateNotificationCache(tenant.companyId, tenant.userId);
       }
       return Response.json({
         success: true,
@@ -85,9 +83,8 @@ export async function GET(
       take,
     });
 
-    // Don't block response on read receipt; invalidate notification cache
+    // Don't block response on read receipt
     void markChannelRead(channelId, tenant.userId);
-    void revalidateNotificationCache(tenant.companyId, tenant.userId);
 
     return Response.json({
       success: true,
@@ -138,7 +135,7 @@ export async function POST(
     });
 
     void markChannelRead(channelId, tenant.userId);
-    void revalidateNotificationCache(tenant.companyId, tenant.userId);
+    // Skip revalidateModule — client already updates UI; avoid dash/inbox storm
 
     return Response.json({ success: true, message });
   } catch (err) {

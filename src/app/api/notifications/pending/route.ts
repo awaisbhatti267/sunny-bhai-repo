@@ -7,10 +7,7 @@ function cachedPending(companyId: string, role: string, userId: string) {
   return unstable_cache(
     () => getPendingApprovals({ companyId, role, userId }),
     ["pending-inbox", companyId, role, userId],
-    { 
-      revalidate: 5,  // Reduced from 30 seconds to 5 seconds
-      tags: ["pending-inbox", `pending-${companyId}`]
-    }
+    { revalidate: 30, tags: ["pending-inbox", `pending-${companyId}`] }
   )();
 }
 
