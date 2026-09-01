@@ -82,43 +82,10 @@ export function SidebarClient({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [sidebarQuery, setSidebarQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<Array<{ userId: string; name: string; department: string | null; position: string | null }>>([]);
-  const [searchOpen, setSearchOpen] = useState(false);
   const { mobileOpen, closeMobile } = useShellNav();
   const { unseenByHref: badges, markHrefSeen } = usePendingInbox(
     userId || "default"
   );
-
-  useEffect(() => {
-    const q = sidebarQuery.trim();
-    if (!q) {
-      setSearchResults([]);
-      setSearchOpen(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/community/people?q=${encodeURIComponent(q)}`, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        setSearchResults(data.people ?? []);
-        setSearchOpen(true);
-      } catch {
-        // ignore aborted / transient fetch errors
-      }
-    }, 200);
-
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [sidebarQuery]);
 
   const initials = companyName
     .split(" ")
@@ -194,70 +161,6 @@ export function SidebarClient({
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
-
-        <div className={cn("px-3 pt-3", collapsed && "lg:hidden")}>
-          <div className="relative">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const q = sidebarQuery.trim();
-                if (!q) return;
-                router.push(`/dashboard/employees?q=${encodeURIComponent(q)}`);
-                setSearchOpen(false);
-                closeMobile();
-              }}
-              className="relative"
-            >
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-              <input
-                type="search"
-                value={sidebarQuery}
-                onChange={(e) => setSidebarQuery(e.target.value)}
-                onFocus={() => setSearchOpen(Boolean(sidebarQuery.trim()))}
-                placeholder="Search employee by name"
-                className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                aria-label="Search employee by name"
-              />
-            </form>
-
-            {searchOpen && searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                <div className="max-h-72 overflow-y-auto">
-                  {searchResults.map((person) => (
-                    <button
-                      key={person.userId}
-                      type="button"
-                      onClick={() => {
-                        const query = person.name.trim();
-                        if (!query) return;
-                        router.push(`/dashboard/employees?q=${encodeURIComponent(query)}`);
-                        setSidebarQuery(query);
-                        setSearchOpen(false);
-                        closeMobile();
-                      }}
-                      className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-left transition hover:bg-slate-50 last:border-b-0"
-                    >
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-[10px] font-bold text-blue-700">
-                        {person.name
-                          .split(" ")
-                          .filter(Boolean)
-                          .slice(0, 2)
-                          .map((word) => word[0]?.toUpperCase() ?? "")
-                          .join("") || "U"}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-800">{person.name}</p>
-                        <p className="truncate text-[11px] text-slate-500">
-                          {(person.position ?? "Employee") + (person.department ? ` · ${person.department}` : "")}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-4 scrollbar-thin">
