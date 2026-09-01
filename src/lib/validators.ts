@@ -528,6 +528,7 @@ export const exportQuerySchema = z.object({
   to: z.string().optional(),
   month: z.string().optional(),
   year: z.string().optional(),
+  employeeId: z.string().optional(),
 });
 
 /** Canonical buckets + client aliases used by EmployeeForm / receipts. */

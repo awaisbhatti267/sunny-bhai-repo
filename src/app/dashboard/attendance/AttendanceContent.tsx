@@ -194,6 +194,27 @@ export async function AttendanceContent({
 
   const timeZone = resolveCompanyTimezone(company?.timezone);
 
+  // Count weekdays (Monday-Friday) in the date range
+  const countWeekdaysInRange = (start: Date, end: Date): number => {
+    let count = 0;
+    const cursor = new Date(start);
+    cursor.setHours(0, 0, 0, 0);
+    const endDate = new Date(end);
+    endDate.setHours(23, 59, 59, 999);
+    
+    while (cursor <= endDate) {
+      const dayOfWeek = cursor.getDay();
+      // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+      // Count if Monday (1) to Friday (5)
+      if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+        count++;
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    
+    return count;
+  };
+
   const dateKeysInRange = (() => {
     const effectiveDate = params.date ?? params.from ?? params.to ?? today;
     const start = params.from
@@ -221,6 +242,17 @@ export async function AttendanceContent({
   const synthesizedAbsentRows = selectedStatus === "ABSENT"
     ? dateKeysInRange.length > 0
       ? dateKeysInRange.flatMap((dateKey) => {
+          // When employee is selected, only show Mon-Fri dates for ABSENT
+          if (selectedEmployeeId) {
+            const [year, month, day] = dateKey.split("-").map(Number);
+            const dateObj = new Date(year, month - 1, day);
+            const dayOfWeek = dateObj.getDay();
+            // Skip if Saturday (6) or Sunday (0)
+            if (dayOfWeek === 0 || dayOfWeek === 6) {
+              return [];
+            }
+          }
+
           const employeePool = selectedEmployeeId
             ? employees.filter((employee) => employee.id === selectedEmployeeId)
             : employees;
@@ -274,10 +306,29 @@ export async function AttendanceContent({
   const present = (countByStatus["PRESENT"] ?? 0) + (countByStatus["LATE"] ?? 0);
   const late = countByStatus["LATE"] ?? 0;
   const wfh = countByStatus["WORK_FROM_HOME"] ?? 0;
-  const absent = Math.max(
-    countByStatus["ABSENT"] ?? 0,
-    Math.max(0, totalEmployees - present - wfh)
-  );
+  
+  // Calculate total weekdays (Mon-Fri) in the date range for employee-specific view
+  const fromDate = params.from ? parseLocalDateKey(params.from) : (params.date ? parseLocalDateKey(params.date) : new Date("2000-01-01"));
+  const toDate = params.to ? parseLocalDateKey(params.to) : (params.date ? parseLocalDateKey(params.date) : new Date());
+  fromDate.setHours(0, 0, 0, 0);
+  toDate.setHours(23, 59, 59, 999);
+  const totalWeekdays = countWeekdaysInRange(fromDate, toDate);
+  
+  // When employee is selected, ABSENT = Mon-Fri days with no PRESENT/LATE/WFH record
+  let absent: number;
+  if (selectedEmployeeId) {
+    const employeePresent = present; // This already includes PRESENT + LATE for selected employee
+    absent = Math.max(
+      countByStatus["ABSENT"] ?? 0,
+      Math.max(0, totalWeekdays - employeePresent - wfh)
+    );
+  } else {
+    // Original logic when no employee selected
+    absent = Math.max(
+      countByStatus["ABSENT"] ?? 0,
+      Math.max(0, totalEmployees - present - wfh)
+    );
+  }
 
   const statusCards = [
     { key: "PRESENT", label: "Present", value: present, style: "border-emerald-200 bg-emerald-50" },
@@ -312,7 +363,7 @@ export async function AttendanceContent({
               <button type="submit" className="text-sm bg-slate-800 text-white rounded-xl px-4 py-2 hover:bg-slate-700">Go</button>
             </form>
           )}
-          <ExportCSVButton module="attendance" from={params.from} to={params.to} />
+          <ExportCSVButton module="attendance" from={params.from} to={params.to} extraParams={selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}} />
           <Link href="/dashboard/attendance/calendar"
             className="flex items-center gap-1.5 text-sm border border-slate-200 text-slate-700 rounded-xl px-3 py-2 hover:bg-slate-50">
             <Calendar className="w-4 h-4" /> Calendar
@@ -386,7 +437,12 @@ export async function AttendanceContent({
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: "Total Active Employees", value: totalEmployees, color: "border-slate-200 bg-white", href: buildAttendanceQuery({ date: params.date, from: params.from, to: params.to }, { status: undefined, employeeId: undefined, page: undefined }) || "/dashboard/attendance" },
+          {
+            label: selectedEmployeeId ? "Total Active Days" : "Total Active Employees",
+            value: selectedEmployeeId ? totalWeekdays : totalEmployees,
+            color: "border-slate-200 bg-white",
+            href: buildAttendanceQuery({ date: params.date, from: params.from, to: params.to }, { status: undefined, employeeId: undefined, page: undefined }) || "/dashboard/attendance"
+          },
           ...statusCards.map((s) => ({
             label: s.label,
             value: s.value,

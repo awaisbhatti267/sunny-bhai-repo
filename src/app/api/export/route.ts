@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
 
   const q = parseQuery(req.nextUrl.searchParams, exportQuerySchema);
   if (!q.ok) return q.error;
-  const { module, month, year } = q.data;
+  const { module, month, year, employeeId } = q.data;
   // Default last 90 days when no range — avoids unbounded export scans
   let from = q.data.from;
   let to = q.data.to;
@@ -65,12 +65,53 @@ export async function GET(req: NextRequest) {
     switch (module) {
       case "attendance": {
         const rows = await db.attendance.findMany({
-          where: { ...(dr ? { date: dr } : {}), ...viaEmp },
+          where: { ...(dr ? { date: dr } : {}), ...viaEmp, ...(employeeId ? { employeeId } : {}) },
           include: { employee: { include: { department: true } } },
           orderBy: { date: "desc" },
           take: 5000,
         });
-        csv = toCSV(
+
+        // When employee is selected, add summary stats at top
+        let csvContent = "";
+        if (employeeId && dr) {
+          // Count weekdays (Mon-Fri) in the range
+          let weekdayCount = 0;
+          const cursor = new Date(dr.gte ?? new Date("2000-01-01"));
+          const endDate = new Date(dr.lte ?? new Date());
+          while (cursor <= endDate) {
+            const dayOfWeek = cursor.getDay();
+            if (dayOfWeek >= 1 && dayOfWeek <= 5) weekdayCount++;
+            cursor.setDate(cursor.getDate() + 1);
+          }
+
+          // Count statuses
+          const statusCount = Object.fromEntries(
+            rows.reduce((acc, r) => {
+              const key = r.status;
+              acc.set(key, (acc.get(key) ?? 0) + 1);
+              return acc;
+            }, new Map<string, number>())
+          );
+
+          const present = (statusCount["PRESENT"] ?? 0) + (statusCount["LATE"] ?? 0);
+          const absent = weekdayCount - present;
+          const late = statusCount["LATE"] ?? 0;
+
+          // Add summary section
+          csvContent = toCSV(
+            ["Summary Statistics"],
+            [
+              ["Total Active Days", weekdayCount],
+              ["Present", present],
+              ["Absent", absent],
+              ["Late", late],
+              [],
+              [],
+            ]
+          ) + "\n";
+        }
+
+        csv = csvContent + toCSV(
           ["Date", "Emp Code", "Employee", "Department", "Check In", "Check Out", "Work Hours", "Overtime", "Status"],
           rows.map(r => [
             fmt(r.date), r.employee.empCode,
@@ -85,7 +126,7 @@ export async function GET(req: NextRequest) {
 
       case "leave": {
         const rows = await db.leaveRequest.findMany({
-          where: { ...(dr ? { createdAt: dr } : {}), ...viaEmp },
+          where: { ...(dr ? { createdAt: dr } : {}), ...viaEmp, ...(employeeId ? { employeeId } : {}) },
           include: { employee: { include: { department: true } }, leaveType: true },
           orderBy: { createdAt: "desc" },
           take: 5000,
