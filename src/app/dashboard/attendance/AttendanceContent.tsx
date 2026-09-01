@@ -25,7 +25,7 @@ import { EmployeeSearchDropdown } from "@/components/attendance/EmployeeSearchDr
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
 import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
-import { repairAttendanceDatesToCheckInDay } from "@/lib/attendance-session";
+import { repairAttendanceDatesToCheckInDay, dateKeyInTimezone } from "@/lib/attendance-session";
 
 function buildAttendanceQuery(
   base: Record<string, string | undefined>,
@@ -121,14 +121,43 @@ export async function AttendanceContent({
   // Adjust status filter for table to match card display logic
   // PRESENT card shows PRESENT + LATE
   // LATE card shows only LATE
-  // ABSENT card shows only ABSENT
+  // ABSENT card shows only employees with NO record (truly absent)
   const statusFilter = selectedStatus === "PRESENT"
     ? { OR: [{ status: "PRESENT" }, { status: "LATE" }] }
-    : selectedStatus === "ABSENT"
-    ? { status: "ABSENT" }
     : selectedStatus === "LATE"
     ? { status: "LATE" }
-    : {};
+    : {}; // For ABSENT, empty filter gets ALL records (any status)
+
+  const attendanceQuery = {
+    where: {
+      ...where,
+      ...statusFilter,
+      ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
+    },
+    select: {
+      id: true,
+      date: true,
+      checkIn: true,
+      checkOut: true,
+      workHours: true,
+      spanHours: true,
+      overtime: true,
+      status: true,
+      employeeId: true,
+      employee: {
+        select: {
+          firstName: true,
+          lastName: true,
+          empCode: true,
+          department: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: { date: "desc" as const },
+    // For ABSENT, fetch all records to calculate synthetic rows correctly
+    // For other statuses, paginate normally
+    ...(selectedStatus !== "ABSENT" ? { take: PAGE_SIZE, skip: pageSkip(page) } : {}),
+  };
 
   const [company, employees, attendance, total, totalEmployees, statusGroups] =
     await Promise.all([
@@ -143,35 +172,7 @@ export async function AttendanceContent({
         },
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
       }),
-      db.attendance.findMany({
-        where: {
-          ...where,
-          ...statusFilter,
-          ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
-        },
-        select: {
-          id: true,
-          date: true,
-          checkIn: true,
-          checkOut: true,
-          workHours: true,
-          spanHours: true,
-          overtime: true,
-          status: true,
-          employeeId: true,
-          employee: {
-            select: {
-              firstName: true,
-              lastName: true,
-              empCode: true,
-              department: { select: { name: true } },
-            },
-          },
-        },
-        orderBy: { date: "desc" },
-        take: PAGE_SIZE,
-        skip: pageSkip(page),
-      }),
+      db.attendance.findMany(attendanceQuery),
       db.attendance.count({
         where: {
           ...where,
@@ -184,6 +185,7 @@ export async function AttendanceContent({
         by: ["status"],
         where: {
           ...where,
+          // Don't add extra filters here - let statusFilter in main query handle it
           ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
         },
         _count: { _all: true },
@@ -209,7 +211,7 @@ export async function AttendanceContent({
 
     while (cursor <= endDate) {
       const value = new Date(cursor);
-      dates.push(value.toISOString().slice(0, 10));
+      dates.push(dateKeyInTimezone(value, timeZone));
       cursor.setDate(cursor.getDate() + 1);
     }
 
@@ -222,12 +224,23 @@ export async function AttendanceContent({
           const employeePool = selectedEmployeeId
             ? employees.filter((employee) => employee.id === selectedEmployeeId)
             : employees;
-          const existingKeys = new Set(
-            attendance.map((row) => `${row.employeeId}:${new Date(row.date).toISOString().slice(0, 10)}`)
+
+          // Business rule for ABSENT card/table:
+          // employees with PRESENT, LATE, or WFH are considered present for the day.
+          // manual ABSENT rows should not keep them in the "present" set and should not be shown as absent.
+          const employeesWithRecords = new Set(
+            attendance
+              .filter((row) => {
+                if (!row.date) return false;
+                const rowDate = dateKeyInTimezone(row.date, timeZone);
+                if (rowDate !== dateKey) return false;
+                return row.status === "PRESENT" || row.status === "LATE" || row.status === "WORK_FROM_HOME";
+              })
+              .map((row) => row.employeeId)
           );
 
           return employeePool
-            .filter((employee) => !existingKeys.has(`${employee.id}:${dateKey}`))
+            .filter((employee) => !employeesWithRecords.has(employee.id))
             .map((employee) => ({
               id: `absent-synthetic-${employee.id}-${dateKey}`,
               date: new Date(`${dateKey}T00:00:00`),
@@ -236,7 +249,7 @@ export async function AttendanceContent({
               workHours: null,
               spanHours: null,
               overtime: null,
-              status: "ABSENT",
+              status: "ABSENT" as const,
               employeeId: employee.id,
               employee: {
                 firstName: employee.firstName,
@@ -250,14 +263,7 @@ export async function AttendanceContent({
     : [];
 
   const visibleAttendance = selectedStatus === "ABSENT"
-    ? Array.from(
-        new Map(
-          [...attendance, ...synthesizedAbsentRows].map((row) => [
-            `${row.employeeId}:${new Date(row.date).toISOString().slice(0, 10)}`,
-            row,
-          ])
-        ).values()
-      ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    ? synthesizedAbsentRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     : attendance;
 
   const visibleTotal = selectedStatus === "ABSENT" ? visibleAttendance.length : total;
