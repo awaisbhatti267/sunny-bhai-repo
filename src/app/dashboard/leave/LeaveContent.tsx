@@ -21,10 +21,10 @@ import { APPROVER_ROLES, hasAnyRole } from "@/lib/rbac";
 export async function LeaveContent({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; from?: string; to?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; from?: string; to?: string; page?: string; employeeId?: string }>;
 }) {
   const params = await searchParams;
-  const { status, from, to } = params;
+  const { status, from, to, employeeId } = params;
   const page = parsePageParam(params.page);
   const tenant = await getTenant();
   const viaEmp = viaEmployee(tenant?.companyId ?? null);
@@ -41,14 +41,14 @@ export async function LeaveContent({
 
   const where = {
     ...viaEmp,
-    ...selfScope,
+    ...(selfScope ? selfScope : {}),
     ...(status ? { status } : {}),
     ...(dr ? { createdAt: dr } : {}),
   };
 
   const baseWhere = {
     ...viaEmp,
-    ...selfScope,
+    ...(selfScope ? selfScope : {}),
     ...(dr ? { createdAt: dr } : {}),
   };
 
@@ -64,6 +64,7 @@ export async function LeaveContent({
         reason: true,
         employee: {
           select: {
+            id: true,
             firstName: true,
             lastName: true,
             department: { select: { name: true } },
@@ -71,9 +72,7 @@ export async function LeaveContent({
         },
         leaveType: { select: { name: true, isPaid: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: PAGE_SIZE,
-      skip: pageSkip(page),
+      orderBy: { fromDate: "desc" },
     }),
     db.leaveRequest.count({ where }),
     getCachedLeaveTypes(tenant?.companyId ?? null),
@@ -211,8 +210,13 @@ export async function LeaveContent({
             {leaves.map((leave) => (
               <tr key={leave.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <p className="font-medium text-slate-800">{leave.employee.firstName} {leave.employee.lastName}</p>
-                  <p className="text-xs text-slate-500">{leave.employee.department.name}</p>
+                  <Link
+                    href={`/dashboard/leave/employee/${leave.employee.id}`}
+                    className="hover:underline cursor-pointer"
+                  >
+                    <p className="font-medium text-blue-600 hover:text-blue-800">{leave.employee.firstName} {leave.employee.lastName}</p>
+                    <p className="text-xs text-slate-500">{leave.employee.department.name}</p>
+                  </Link>
                 </td>
                 <td className="px-4 py-3 text-slate-600">{leave.leaveType.name}</td>
                 <td className="px-4 py-3 text-slate-600">{formatDate(leave.fromDate)}</td>

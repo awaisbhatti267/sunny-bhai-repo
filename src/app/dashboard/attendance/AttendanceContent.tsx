@@ -118,6 +118,18 @@ export async function AttendanceContent({
 
   const where = { ...whereClause, ...viaEmp };
 
+  // Adjust status filter for table to match card display logic
+  // PRESENT card shows PRESENT + LATE
+  // LATE card shows only LATE
+  // ABSENT card shows only ABSENT
+  const statusFilter = selectedStatus === "PRESENT"
+    ? { OR: [{ status: "PRESENT" }, { status: "LATE" }] }
+    : selectedStatus === "ABSENT"
+    ? { status: "ABSENT" }
+    : selectedStatus === "LATE"
+    ? { status: "LATE" }
+    : {};
+
   const [company, employees, attendance, total, totalEmployees, statusGroups] =
     await Promise.all([
       getCompanyForTenant(tenant?.companyId ?? null),
@@ -134,7 +146,7 @@ export async function AttendanceContent({
       db.attendance.findMany({
         where: {
           ...where,
-          ...(selectedStatus ? { status: selectedStatus } : {}),
+          ...statusFilter,
           ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
         },
         select: {
@@ -163,7 +175,7 @@ export async function AttendanceContent({
       db.attendance.count({
         where: {
           ...where,
-          ...(selectedStatus ? { status: selectedStatus } : {}),
+          ...statusFilter,
           ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
         },
       }),
