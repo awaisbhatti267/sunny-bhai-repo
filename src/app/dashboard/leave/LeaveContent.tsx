@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Plus, Calendar } from "lucide-react";
 import { LeaveApprovalButton } from "@/components/leave/LeaveApprovalButton";
 import { LeaveBalanceBoard } from "@/components/leave/LeaveBalanceBoard";
+import { LeaveReasonCell } from "@/components/leave/LeaveReasonCell";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { ExportCSVButton } from "@/components/shared/ExportCSVButton";
 import { PaginationBar, PAGE_SIZE, parsePageParam, pageSkip } from "@/components/shared/PaginationBar";
@@ -217,7 +218,7 @@ export async function LeaveContent({
                 <td className="px-4 py-3 text-slate-600">{formatDate(leave.fromDate)}</td>
                 <td className="px-4 py-3 text-slate-600">{formatDate(leave.toDate)}</td>
                 <td className="px-4 py-3 font-medium text-slate-800">{leave.totalDays}</td>
-                <td className="px-4 py-3 text-slate-600 max-w-48 truncate">{leave.reason}</td>
+                <LeaveReasonCell reason={leave.reason} />
                 <td className="px-4 py-3">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getStatusColor(leave.status)}`}>{leave.status}</span>
                 </td>
