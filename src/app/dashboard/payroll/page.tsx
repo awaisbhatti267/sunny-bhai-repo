@@ -5,7 +5,7 @@ import { PayrollContent } from "./PayrollContent";
 export default function PayrollPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; year?: string; page?: string }>;
+  searchParams: Promise<{ month?: string; year?: string; page?: string; employeeId?: string; employeeSearch?: string }>;
 }) {
   return (
     <Suspense fallback={<PageContentSkeleton rows={8} />}>

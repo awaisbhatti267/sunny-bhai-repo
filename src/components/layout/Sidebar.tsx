@@ -18,9 +18,11 @@ export async function Sidebar({
   companyLogo = null,
   role = "EMPLOYEE",
 }: SidebarProps) {
+  // Ensure role is valid; fallback to EMPLOYEE to prevent empty sidebar
+  const validRole = role && typeof role === "string" ? role : "EMPLOYEE";
   const groups = SIDEBAR_NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canAccessPath(role, item.href)),
+    items: group.items.filter((item) => canAccessPath(validRole, item.href)),
   })).filter((group) => group.items.length > 0);
 
   return (

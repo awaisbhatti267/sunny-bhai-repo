@@ -21,6 +21,7 @@ const ROLE_OPTIONS: { value: string; label: string }[] = [
   { value: "HR_MANAGER", label: "HR Manager / Head of HR" },
   { value: "HR", label: "HR" },
   { value: "DEPT_HEAD", label: "Dept. Head" },
+  { value: "COMPANY_PM", label: "Company PM" },
   { value: "EMPLOYEE", label: "Employee" },
   { value: "RECRUITER", label: "Recruiter" },
   { value: "FINANCE", label: "Finance" },

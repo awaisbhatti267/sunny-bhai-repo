@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { TASK_ASSIGN_ALL_ROLES, TASK_MANAGER_ROLES } from "@/lib/rbac";
+import { TASK_ASSIGN_ALL_ROLES, TASK_MANAGER_ROLES, ADMIN_ROLES } from "@/lib/rbac";
 import type { TenantContext } from "@/lib/tenant";
 import { employeeTenantWhere } from "@/lib/tenant";
 
@@ -38,11 +38,13 @@ export type TaskAssignContext = {
  *
  * View (scope):
  * - SUPER_ADMIN → company-wide board
+ * - COMPANY_PM → company-wide board (can assign to non-admin employees)
  * - Project Manager / Team Leader (position) → self + direct reports (+ assigned by me)
  * - Everyone else (incl. HR / HR_MANAGER / DEPT_HEAD) → self + tasks they assigned
  *
  * Assign (assignableIds):
  * - SUPER_ADMIN / HR_MANAGER / DEPT_HEAD → any active employee
+ * - COMPANY_PM → all active employees EXCEPT admin roles (SUPER_ADMIN, HR_MANAGER, HR)
  * - Project Manager / Team Leader → self + direct reports
  * - Others → self only
  */
@@ -62,6 +64,7 @@ export async function resolveTaskAssignContext(
   const canViewCompany = TASK_MANAGER_ROLES.includes(
     tenant.role as (typeof TASK_MANAGER_ROLES)[number]
   );
+  const isCompanyPm = tenant.role === "COMPANY_PM";
   const canAssignAll = TASK_ASSIGN_ALL_ROLES.includes(
     tenant.role as (typeof TASK_ASSIGN_ALL_ROLES)[number]
   );
@@ -69,6 +72,21 @@ export async function resolveTaskAssignContext(
   const allActive = async () => {
     const rows = await db.employee.findMany({
       where: { status: "ACTIVE", ...employeeTenantWhere(tenant.companyId) },
+      select: { id: true },
+    });
+    return rows.map((e) => e.id);
+  };
+
+  /** All active employees EXCEPT those with admin roles. */
+  const allActiveExceptAdmins = async () => {
+    const rows = await db.employee.findMany({
+      where: {
+        status: "ACTIVE",
+        user: {
+          companyId: tenant.companyId,
+          role: { notIn: [...ADMIN_ROLES] },
+        },
+      },
       select: { id: true },
     });
     return rows.map((e) => e.id);
@@ -87,6 +105,17 @@ export async function resolveTaskAssignContext(
   };
 
   // --- Board visibility ---
+  // COMPANY_PM: company-wide scope, assign to non-admin employees only
+  if (isCompanyPm) {
+    return {
+      scope: "COMPANY",
+      myEmployeeId: me?.id ?? null,
+      assignableIds: await allActiveExceptAdmins(),
+      isTeamLeadOrPm: false,
+      positionTitle: title,
+    };
+  }
+
   if (canViewCompany) {
     return {
       scope: "COMPANY",

@@ -22,7 +22,7 @@ const FAQS = [
   },
   {
     q: "What roles and permissions does EmpHCM support?",
-    a: "Six user roles: Super Admin, HR Manager, Department Head, Employee, Finance, and Recruiter. Each has granular permissions controlling access to modules, data, and actions.",
+    a: "Eight user roles: Super Admin, HR Manager, HR, Department Head, Company PM, Employee, Finance, and Recruiter. Each has granular permissions controlling access to modules, data, and actions.",
   },
   {
     q: "Can we customize leave policies and holidays?",

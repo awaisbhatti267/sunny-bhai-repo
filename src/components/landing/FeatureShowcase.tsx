@@ -86,7 +86,7 @@ const FEATURES = [
   {
     icon: Shield,
     title: "Enterprise Security",
-    desc: "Six user roles, multi-tenant data isolation, audit logs, and granular permission controls.",
+    desc: "Eight user roles, multi-tenant data isolation, audit logs, and granular permission controls.",
     color: "bg-teal-500/10",
     iconColor: "text-teal-400",
     borderColor: "hover:border-teal-500/20",

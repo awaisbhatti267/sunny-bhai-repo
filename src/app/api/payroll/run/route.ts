@@ -27,29 +27,9 @@ export async function POST(req: Request) {
       select: { id: true, basicSalary: true },
     });
 
-    const existing = await db.payrollRecord.findMany({
-      where: {
-        month,
-        year,
-        employeeId: { in: employees.map((e) => e.id) },
-      },
-      select: { employeeId: true },
-    });
-    const already = new Set(existing.map((e) => e.employeeId));
-    const pending = employees.filter((e) => !already.has(e.id));
-    if (pending.length === 0) {
-      return Response.json({
-        success: true,
-        processed: 0,
-        skipped: already.size,
-        companyId: tenant.companyId,
-      });
-    }
-
     const now = new Date();
-    const data = [];
 
-    for (const emp of pending) {
+    for (const emp of employees) {
       const result = await computeFinalPayrollForEmployee({
         employeeId: emp.id,
         companyId: tenant.companyId,
@@ -60,25 +40,41 @@ export async function POST(req: Request) {
 
       if (!result) continue;
 
-      data.push({
-        employeeId: emp.id,
-        companyId: tenant.companyId,
-        month,
-        year,
-        basicSalary: emp.basicSalary,
-        allowances: result.allowances,
-        overtime: result.overtimePay,
-        deductions: result.deductions,
-        tax: result.tax,
-        netPay: result.netPay,
-        status: "PROCESSED",
-        processedAt: now,
-        breakdownJson: JSON.stringify(result),
+      await db.payrollRecord.upsert({
+        where: {
+          employeeId_month_year: {
+            employeeId: emp.id,
+            month,
+            year,
+          },
+        },
+        create: {
+          employeeId: emp.id,
+          companyId: tenant.companyId,
+          month,
+          year,
+          basicSalary: emp.basicSalary,
+          allowances: result.allowances,
+          overtime: result.overtimePay,
+          deductions: result.deductions,
+          tax: result.tax,
+          netPay: result.netPay,
+          status: "PROCESSED",
+          processedAt: now,
+          breakdownJson: JSON.stringify(result),
+        },
+        update: {
+          basicSalary: emp.basicSalary,
+          allowances: result.allowances,
+          overtime: result.overtimePay,
+          deductions: result.deductions,
+          tax: result.tax,
+          netPay: result.netPay,
+          status: "PROCESSED",
+          processedAt: now,
+          breakdownJson: JSON.stringify(result),
+        },
       });
-    }
-
-    if (data.length > 0) {
-      await db.payrollRecord.createMany({ data });
     }
 
     const { revalidateModule } = await import("@/lib/revalidate");
@@ -86,8 +82,8 @@ export async function POST(req: Request) {
 
     return Response.json({
       success: true,
-      processed: data.length,
-      skipped: already.size,
+      processed: employees.length,
+      skipped: 0,
       companyId: tenant.companyId,
     });
   } catch (err) {

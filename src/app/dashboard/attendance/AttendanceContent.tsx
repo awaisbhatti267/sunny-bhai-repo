@@ -21,7 +21,6 @@ import {
   getCompanyForTenant,
 } from "@/lib/tenant";
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
-import { EmployeeSearchDropdown } from "@/components/attendance/EmployeeSearchDropdown";
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
 import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
@@ -386,16 +385,6 @@ export async function AttendanceContent({
       <form method="get" className="bg-white border border-slate-200 rounded-xl p-3">
         <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-3">
           <div className="flex flex-1 flex-wrap items-end gap-3">
-            <EmployeeSearchDropdown
-              employees={employees.map((employee) => ({
-                id: employee.id,
-                firstName: employee.firstName,
-                lastName: employee.lastName,
-                empCode: employee.empCode,
-              }))}
-              selectedEmployeeId={selectedEmployeeId}
-            />
-
             <div className="flex flex-col min-w-[150px] xl:w-[170px]">
               <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">From</label>
               <input

@@ -103,6 +103,14 @@ const nextAuth = NextAuth({
         token.mustChangePassword = !!user.mustChangePassword;
         token.lastChecked = Date.now();
         delete token.error;
+        
+        // Warn if role is invalid/missing (will default to EMPLOYEE in sidebar)
+        if (!user.role || typeof user.role !== "string") {
+          console.warn(
+            `[auth] User ${user.id} has invalid role: ${JSON.stringify(user.role)}. Sidebar will default to EMPLOYEE permissions.`
+          );
+        }
+        
         return token;
       }
 

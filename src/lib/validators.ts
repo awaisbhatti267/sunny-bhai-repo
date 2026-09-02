@@ -100,18 +100,8 @@ export const employeeUpdateSchema = employeeCreateSchema.partial().extend({
   confirmationDate: optionalString,
   status: z.string().optional(),
   basicSalary: z.coerce.number().nonnegative().optional(),
-  /** Login / system role (User.role) — e.g. HR, HR_MANAGER, EMPLOYEE */
-  systemRole: z
-    .enum([
-      "EMPLOYEE",
-      "HR",
-      "HR_MANAGER",
-      "DEPT_HEAD",
-      "RECRUITER",
-      "FINANCE",
-      "SUPER_ADMIN",
-    ])
-    .optional(),
+  /** Login / system role (User.role) — e.g. HR, HR_MANAGER, EMPLOYEE, COMPANY_PM */
+  systemRole: RoleSchema.optional(),
 });
 
 export const leaveStatusSchema = z.object({
@@ -154,6 +144,12 @@ export const payrollRunSchema = z.object({
 
 export const payrollStatusSchema = z.object({
   status: z.literal("PAID"),
+});
+
+export const payrollBulkStatusSchema = z.object({
+  month: z.coerce.number().int().min(1).max(12),
+  year: z.coerce.number().int().min(2000).max(2100),
+  employeeId: idString.optional(),
 });
 
 export const payrollMonthQuerySchema = z.object({

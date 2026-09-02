@@ -6,6 +6,7 @@ export const ROLES = [
   /** Same HR module access as HR_MANAGER, but NOT company-wide task/project visibility. */
   "HR",
   "DEPT_HEAD",
+  "COMPANY_PM",
   "EMPLOYEE",
   "RECRUITER",
   "FINANCE",
@@ -50,6 +51,11 @@ export const RECRUIT_ROLES = [
 export const ADMIN_ROLES = ["SUPER_ADMIN", "HR_MANAGER", "HR"] as const;
 
 /**
+ * Company Project Manager roles — can assign tasks to non-admin employees company-wide.
+ */
+export const COMPANY_PM_ROLES = ["COMPANY_PM"] as const;
+
+/**
  * Who can see / assign ALL company tasks on the board (full project view).
  * Only SUPER_ADMIN. HR / Head of HR do not get the full board.
  */
@@ -63,6 +69,7 @@ export const TASK_ASSIGN_ALL_ROLES = [
   "SUPER_ADMIN",
   "HR_MANAGER",
   "DEPT_HEAD",
+  "COMPANY_PM",
 ] as const;
 
 export type NavPermission =
@@ -79,7 +86,7 @@ export const NAV_ROLE_MAP: Record<string, readonly Role[]> = {
   "/dashboard/manpower": HR_ROLES,
   "/dashboard/recruitment": RECRUIT_ROLES,
   "/dashboard/onboarding": HR_ROLES,
-  "/dashboard/employees": [...HR_ROLES, "RECRUITER", "DEPT_HEAD", "FINANCE"],
+  "/dashboard/employees": [...HR_ROLES, "RECRUITER", "DEPT_HEAD", "FINANCE", "COMPANY_PM"],
   "/dashboard/attendance": ROLES,
   "/dashboard/attendance/physical": [
     ...HR_ROLES,
@@ -118,12 +125,13 @@ export const NAV_ROLE_MAP: Record<string, readonly Role[]> = {
 };
 
 export function canAccessPath(role: string, pathname: string): boolean {
-  if (!isRole(role)) return false;
+  // Fallback to EMPLOYEE if role is invalid/missing (prevents all sidebar items from disappearing)
+  const validRole = isRole(role) ? role : "EMPLOYEE";
   // Longest matching prefix in NAV_ROLE_MAP
   const keys = Object.keys(NAV_ROLE_MAP).sort((a, b) => b.length - a.length);
   for (const key of keys) {
     if (pathname === key || pathname.startsWith(key + "/")) {
-      return (NAV_ROLE_MAP[key] as readonly string[]).includes(role);
+      return (NAV_ROLE_MAP[key] as readonly string[]).includes(validRole);
     }
   }
   return true;
