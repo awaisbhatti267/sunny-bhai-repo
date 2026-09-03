@@ -7,6 +7,7 @@ import { getMyEmployeeId, requirePageTenant } from "@/lib/tenant";
 import { canEmployeeDownloadPayslip } from "@/lib/payslip-access";
 import { PayslipDownloadButton } from "@/components/payroll/PayslipDownloadButton";
 import { AutoDownloadTrigger } from "@/components/payroll/AutoDownloadTrigger";
+import { mergePayslipTemplate, payslipMergeVars } from "@/lib/payslip-templates";
 
 const MONTHS = [
   "January",
@@ -58,11 +59,27 @@ export default async function MyPayslipDetailPage({
     requestId: sp.requestId,
   });
 
+  const companyTemplate = await db.payslipTemplate.findFirst({
+    where: { companyId: tenant.companyId, isActive: true },
+    include: { company: { select: { name: true, currency: true } } },
+  });
+
   const emp = record.employee;
   const gross = record.basicSalary + record.allowances + record.overtime;
   const totalDeductions = record.deductions + record.tax;
   const net = record.netPay;
   const title = `Payslip-${emp.empCode}-${MONTHS[record.month - 1]}-${record.year}`;
+  const mergedCompanySlip = companyTemplate
+    ? mergePayslipTemplate(
+        companyTemplate.content,
+        payslipMergeVars({
+          companyName: companyTemplate.company.name,
+          currency: companyTemplate.company.currency,
+          employee: emp,
+          record,
+        })
+      )
+    : null;
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -197,6 +214,21 @@ export default async function MyPayslipDetailPage({
           </p>
         </div>
       </div>
+
+      {mergedCompanySlip && (
+        <section className="space-y-3 print:break-before-page">
+          <div className="flex items-center justify-between gap-3 print:hidden">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800">Company salary slip</h2>
+              <p className="text-xs text-slate-500">Generated from your company&apos;s active template</p>
+            </div>
+            {allowDownload && <PayslipDownloadButton title={`${title}-Company-Format`} />}
+          </div>
+          <div className="print-document whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-8 font-sans text-sm leading-7 text-slate-800 shadow-sm">
+            {mergedCompanySlip}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

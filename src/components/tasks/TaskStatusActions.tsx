@@ -23,11 +23,13 @@ export function TaskStatusActions({
   task,
   isAssignee,
   isManager,
+  canSubmitForAssignee = false,
   latestSubmission,
 }: {
   task: { id: string; status: string };
   isAssignee: boolean;
   isManager: boolean;
+  canSubmitForAssignee?: boolean;
   latestSubmission?: Submission | null;
 }) {
   const router = useRouter();
@@ -93,7 +95,7 @@ export function TaskStatusActions({
   }
 
   const showSubmitCta =
-    isAssignee &&
+    (isAssignee || canSubmitForAssignee) &&
     task.status !== "DONE" &&
     task.status !== "CANCELLED" &&
     task.status !== "REVIEW";

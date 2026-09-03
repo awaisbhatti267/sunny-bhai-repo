@@ -24,18 +24,23 @@ export async function POST(
       tenant.userId,
       tenant.companyId
     );
-    if (!meId) {
+    const canSubmitForOthers =
+      tenant.role === "SUPER_ADMIN" || tenant.role === "COMPANY_PM";
+    if (!meId && !canSubmitForOthers) {
       return apiError("No employee profile linked", 400, "VALIDATION");
     }
 
     const task = await db.task.findFirst({
       where: {
         id: taskId,
-        assigneeId: meId,
         assignee: employeeTenantWhere(tenant.companyId),
       },
     });
     if (!task) return apiError("Task not found", 404, "NOT_FOUND");
+
+    if (task.assigneeId !== meId && !canSubmitForOthers) {
+      return apiError("You can only submit your own assigned tasks", 403, "FORBIDDEN");
+    }
 
     if (task.status === "DONE" || task.status === "CANCELLED") {
       return apiError("Cannot submit a completed or cancelled task", 400, "VALIDATION");
@@ -58,7 +63,7 @@ export async function POST(
           notes,
           linkUrl,
           workDate,
-          submittedById: meId,
+          submittedById: task.assigneeId,
         },
       });
     } else {
@@ -67,7 +72,7 @@ export async function POST(
         data: {
           companyId: tenant.companyId,
           taskId,
-          submittedById: meId,
+          submittedById: task.assigneeId,
           workDate,
           notes,
           linkUrl,

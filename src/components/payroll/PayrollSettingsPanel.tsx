@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Save } from "lucide-react";
+import { PayslipTemplateSettings } from "@/components/payroll/PayslipTemplateSettings";
 
 type SettingsPayload = {
   schedule: {
@@ -333,6 +334,8 @@ export function PayrollSettingsPanel() {
         )}
         Save settings
       </button>
+
+      <PayslipTemplateSettings />
     </div>
   );
 }

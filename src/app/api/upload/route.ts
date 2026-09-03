@@ -58,8 +58,8 @@ export async function POST(req: Request) {
     if (type) {
       const typeCheck = uploadTypeSchema.safeParse(type);
       if (!typeCheck.success) {
-        return apiError(
-          "Invalid upload type (avatar|cnic|documents|receipts|letterhead)",
+          return apiError(
+            "Invalid upload type (avatar|cnic|documents|receipts|letterhead|payslip-template)",
           400,
           "VALIDATION"
         );

@@ -169,6 +169,7 @@ export default async function TaskDetailPage({
         task={{ id: task.id, status: task.status }}
         isAssignee={!!isAssignee}
         isManager={!!isManager}
+        canSubmitForAssignee={ctx.scope === "COMPANY" && !isAssignee}
         latestSubmission={latest}
       />
 

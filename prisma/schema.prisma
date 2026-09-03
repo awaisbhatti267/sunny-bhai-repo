@@ -71,6 +71,7 @@ model Company {
   tickets         Ticket[]
   travelRequests  TravelRequest[]
   payrollRecords  PayrollRecord[]
+  payslipTemplates PayslipTemplate[]
   performanceReviews PerformanceReview[]
   hrLetters       HRLetter[]
   tasks           Task[]
@@ -514,6 +515,24 @@ model PayrollRecord {
   @@index([month, year, status])
   @@index([employeeId, year, month])
   @@index([companyId, year, month])
+}
+
+/// Company-specific payslip layout with merge placeholders.
+model PayslipTemplate {
+  id            String   @id @default(cuid())
+  companyId     String
+  name          String
+  content       String
+  variables     String?
+  referenceUrl  String?
+  referenceName String?
+  referenceType String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, isActive])
 }
 
 /// Employee asks HR for official salary slips (1–3 months) with a valid reason.

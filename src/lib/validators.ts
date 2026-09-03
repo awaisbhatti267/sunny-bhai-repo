@@ -538,6 +538,7 @@ export const uploadTypeSchema = z.enum([
   "document",
   "resume",
   "receipts",
+  "payslip-template",
   "letterhead",
   "letterheads",
 ]);

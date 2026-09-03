@@ -35,6 +35,7 @@ export const STORAGE_BUCKETS = {
   /** Letterhead images reuse documents bucket (no extra Supabase bucket). */
   letterhead: "documents",
   letterheads: "documents",
+  "payslip-template": "documents",
 } as const;
 
 export type UploadType = keyof typeof STORAGE_BUCKETS;
