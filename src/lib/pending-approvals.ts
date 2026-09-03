@@ -17,6 +17,7 @@ export type PendingCountKey =
   | "expense"
   | "travel"
   | "tickets"
+  | "tasks"
   | "alerts"
   | "community";
 
@@ -43,6 +44,7 @@ const EMPTY_COUNTS: Record<PendingCountKey, number> = {
   expense: 0,
   travel: 0,
   tickets: 0,
+  tasks: 0,
   alerts: 0,
   community: 0,
 };
@@ -117,6 +119,7 @@ export async function getPendingApprovals(params: {
     expense,
     travel,
     tickets,
+    tasks,
     alerts,
     community,
   ] = await Promise.all([
@@ -184,6 +187,15 @@ export async function getPendingApprovals(params: {
         ...viaEmp,
       },
     }),
+    me
+      ? db.task.count({
+          where: {
+            companyId,
+            assigneeId: me.id,
+            status: { in: ["TODO", "IN_PROGRESS", "REVIEW"] },
+          },
+        })
+      : Promise.resolve(0),
     db.alert.count({
       where: {
         companyId,
@@ -203,6 +215,7 @@ export async function getPendingApprovals(params: {
     expense,
     travel,
     tickets,
+    tasks,
     alerts,
     community,
   };
@@ -269,6 +282,12 @@ export async function getPendingApprovals(params: {
       label: "Help Desk tickets",
       href: "/dashboard/helpdesk",
       show: true,
+    },
+    {
+      key: "tasks",
+      label: "My tasks",
+      href: "/dashboard/tasks",
+      show: !!me,
     },
     {
       key: "alerts",

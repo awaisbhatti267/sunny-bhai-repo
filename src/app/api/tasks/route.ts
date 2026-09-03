@@ -7,6 +7,7 @@ import {
 } from "@/lib/task-scope";
 import { parseBody, serverError } from "@/lib/validate";
 import { taskCreateSchema } from "@/lib/validators";
+import { revalidateModule } from "@/lib/revalidate";
 
 export async function GET() {
   const { tenant, error } = await requireTenant();
@@ -123,6 +124,7 @@ export async function POST(req: Request) {
         status: "TODO",
       },
     });
+    revalidateModule("tasks");
 
     return Response.json({ success: true, task });
   } catch (err) {
