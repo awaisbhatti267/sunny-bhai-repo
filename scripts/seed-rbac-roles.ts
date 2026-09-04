@@ -70,6 +70,17 @@ async function main() {
 
   const roles = [
     {
+      email: "general.manager@hcm.com",
+      name: "General Manager",
+      role: "GENERAL_MANAGER",
+      empCode: "EMP-GM-001",
+      firstName: "General",
+      lastName: "Manager",
+      departmentId: depts[0].id,
+      positionId: positions[0].id,
+      salary: 200000,
+    },
+    {
       email: "depthead@hcm.com",
       name: "Imran Dept Head",
       role: "DEPT_HEAD",

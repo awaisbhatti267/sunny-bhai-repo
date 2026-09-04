@@ -8,6 +8,7 @@ export const ROLES = [
   "DEPT_HEAD",
   "COMPANY_PM",
   "EMPLOYEE",
+  "GENERAL_MANAGER",
   "RECRUITER",
   "FINANCE",
 ] as const;

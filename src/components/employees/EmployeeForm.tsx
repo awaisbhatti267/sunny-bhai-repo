@@ -236,6 +236,7 @@ export function EmployeeForm({ departments, positions, managers, defaultValues, 
                 onChange={(v) => set("systemRole", v)}
                 options={[
                   { value: "EMPLOYEE", label: "Employee" },
+                  { value: "GENERAL_MANAGER", label: "General Manager" },
                   { value: "HR", label: "HR (no company-wide projects)" },
                   { value: "HR_MANAGER", label: "HR Manager" },
                   { value: "DEPT_HEAD", label: "Dept. Head" },

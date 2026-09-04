@@ -170,6 +170,39 @@ async function main() {
     prisma.user.upsert({ where: { email: "ayesha@hcm.com" }, update: {}, create: { email: "ayesha@hcm.com", name: "Ayesha Siddiqui", password: empPassword, role: "EMPLOYEE", companyId: company.id } }),
   ]);
 
+  // Employee-equivalent General Manager test user
+  const generalManagerUser = await prisma.user.upsert({
+    where: { email: "general.manager@hcm.com" },
+    update: { role: "GENERAL_MANAGER", companyId: company.id, isActive: true },
+    create: {
+      email: "general.manager@hcm.com",
+      name: "General Manager",
+      password: empPassword,
+      role: "GENERAL_MANAGER",
+      companyId: company.id,
+      isActive: true,
+    },
+  });
+  await prisma.employee.upsert({
+    where: { userId: generalManagerUser.id },
+    update: { status: "ACTIVE" },
+    create: {
+      empCode: "EMP-GM-001",
+      userId: generalManagerUser.id,
+      departmentId: depts[4].id,
+      positionId: positions[0].id,
+      firstName: "General",
+      lastName: "Manager",
+      email: "general.manager@hcm.com",
+      joiningDate: new Date("2024-01-01"),
+      employmentType: "FULL_TIME",
+      status: "ACTIVE",
+      basicSalary: 200000,
+      city: "Karachi",
+      country: "Pakistan",
+    },
+  });
+
   // Extra RBAC demo roles
   const rolePassword = await bcrypt.hash("Role@123456", BCRYPT_ROUNDS);
   const deptHeadUser = await prisma.user.upsert({

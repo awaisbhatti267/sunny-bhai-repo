@@ -21,6 +21,7 @@ const ROLE_LABELS: Record<string, string> = {
   HR: "HR",
   DEPT_HEAD: "Dept. Head",
   EMPLOYEE: "Employee",
+  GENERAL_MANAGER: "General Manager",
   RECRUITER: "Recruiter",
   FINANCE: "Finance Officer",
 };

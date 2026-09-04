@@ -110,7 +110,7 @@ export const getMyEmployeeId = cache(async (): Promise<string | null> => {
 });
 
 export function isEmployeeRole(role: string | null | undefined): boolean {
-  return role === "EMPLOYEE";
+  return role === "EMPLOYEE" || role === "GENERAL_MANAGER";
 }
 
 /** Redirect to dashboard if role cannot access this path. */

@@ -89,7 +89,7 @@ model User {
   email         String    @unique
   name          String?
   password      String
-  role          String    @default("EMPLOYEE") // SUPER_ADMIN, HR_MANAGER, DEPT_HEAD, COMPANY_PM, EMPLOYEE, RECRUITER, FINANCE, HR
+  role          String    @default("EMPLOYEE") // SUPER_ADMIN, HR_MANAGER, DEPT_HEAD, COMPANY_PM, EMPLOYEE, GENERAL_MANAGER, RECRUITER, FINANCE, HR
   avatar        String?
   isActive      Boolean   @default(true)
   /// True when account was created with a temporary password — must change before using the app
