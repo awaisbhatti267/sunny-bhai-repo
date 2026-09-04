@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Loader2, Save, Upload } from "lucide-react";
 import { PAYSLIP_TEMPLATE_SAMPLE, PAYSLIP_TEMPLATE_VARIABLES } from "@/lib/payslip-templates";
+import { PayslipPdfMapper } from "@/components/payroll/PayslipPdfMapper";
+import type { PayslipPdfFieldMapping } from "@/lib/payslip-templates";
 
 type Template = {
   id: string;
   name: string;
   content: string;
+  fieldMappings: string | null;
   referenceUrl: string | null;
   referenceName: string | null;
   referenceType: string | null;
@@ -19,12 +22,22 @@ export function PayslipTemplateSettings() {
   const [template, setTemplate] = useState<Template | null>(null);
   const [name, setName] = useState("Company Payslip");
   const [content, setContent] = useState(PAYSLIP_TEMPLATE_SAMPLE);
+  const [fieldMappings, setFieldMappings] = useState("[]");
   const [reference, setReference] = useState<{ url: string; name: string; type: string } | null>(null);
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  const parsedMappings = (() => {
+    try {
+      const parsed = JSON.parse(fieldMappings);
+      return Array.isArray(parsed) ? parsed as PayslipPdfFieldMapping[] : [];
+    } catch {
+      return [];
+    }
+  })();
 
   useEffect(() => {
     fetch("/api/payroll/templates")
@@ -35,6 +48,7 @@ export function PayslipTemplateSettings() {
           setTemplate(active);
           setName(active.name);
           setContent(active.content);
+          setFieldMappings(active.fieldMappings || "[]");
           if (active.referenceUrl) setReference({ url: active.referenceUrl, name: active.referenceName || "Reference file", type: active.referenceType || "" });
         }
       })
@@ -65,7 +79,8 @@ export function PayslipTemplateSettings() {
     setSaving(true);
     setError("");
     try {
-      const payload = { name, content, isActive: true, ...(reference ? { referenceUrl: reference.url, referenceName: reference.name, referenceType: reference.type } : {}) };
+      JSON.stringify(parsedMappings);
+      const payload = { name, content, fieldMappings, isActive: true, ...(reference ? { referenceUrl: reference.url, referenceName: reference.name, referenceType: reference.type } : {}) };
       const res = await fetch("/api/payroll/templates", {
         method: template ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -97,7 +112,9 @@ export function PayslipTemplateSettings() {
         <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Upload className="h-4 w-4" />{uploading ? "Uploading..." : "Upload reference PDF / page"}</button>
         {reference && <a href={reference.url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-700 hover:underline">{reference.name}</a>}
       </div>
+      {reference?.type === "application/pdf" && <PayslipPdfMapper url={reference.url} value={parsedMappings} onChange={(next) => setFieldMappings(JSON.stringify(next, null, 2))} />}
       <label className="block text-xs font-medium text-slate-600">Mergeable layout<textarea className="form-input mt-1 min-h-72 w-full font-mono text-xs leading-5" value={content} onChange={(e) => setContent(e.target.value)} /></label>
+      {!reference && <p className="text-xs text-slate-500">Upload a PDF first, then drag boxes over the values that should change.</p>}
       <p className="text-xs text-slate-500">Available fields: {PAYSLIP_TEMPLATE_VARIABLES.map((field) => `{{${field}}}`).join(", ")}</p>
       <button type="button" onClick={() => void save()} disabled={saving || !name.trim() || !content.trim()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-on-primary)] disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save and activate</button>
     </section>

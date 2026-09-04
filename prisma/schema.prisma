@@ -523,6 +523,7 @@ model PayslipTemplate {
   companyId     String
   name          String
   content       String
+  fieldMappings String?
   variables     String?
   referenceUrl  String?
   referenceName String?

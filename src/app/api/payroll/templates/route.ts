@@ -6,6 +6,7 @@ import { z } from "zod";
 const templateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   content: z.string().trim().min(1).max(30000),
+  fieldMappings: z.string().max(30000).optional().nullable(),
   referenceUrl: z.string().url().optional().nullable(),
   referenceName: z.string().trim().max(255).optional().nullable(),
   referenceType: z.string().trim().max(120).optional().nullable(),

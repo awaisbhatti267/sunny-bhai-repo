@@ -8,6 +8,16 @@ export const PAYSLIP_TEMPLATE_VARIABLES = [
   "deductions", "tax", "total_deductions", "net_salary", "generated_date",
 ] as const;
 
+export type PayslipPdfFieldMapping = {
+  field: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize?: number;
+};
+
 export function payslipMergeVars(input: {
   companyName: string;
   employee: { firstName: string; lastName: string; empCode: string; department: { name: string }; position: { title: string } };

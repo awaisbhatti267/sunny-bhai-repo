@@ -7,6 +7,7 @@ import { getMyEmployeeId, requirePageTenant } from "@/lib/tenant";
 import { canEmployeeDownloadPayslip } from "@/lib/payslip-access";
 import { PayslipDownloadButton } from "@/components/payroll/PayslipDownloadButton";
 import { AutoDownloadTrigger } from "@/components/payroll/AutoDownloadTrigger";
+import { CompanyPayslipPdfButton } from "@/components/payroll/CompanyPayslipPdfButton";
 import { mergePayslipTemplate, payslipMergeVars } from "@/lib/payslip-templates";
 
 const MONTHS = [
@@ -79,6 +80,9 @@ export default async function MyPayslipDetailPage({
           record,
         })
       )
+    : null;
+  const mappedCompanyTemplate = companyTemplate?.referenceUrl && companyTemplate.fieldMappings && companyTemplate.fieldMappings !== "[]"
+    ? companyTemplate
     : null;
 
   return (
@@ -222,6 +226,9 @@ export default async function MyPayslipDetailPage({
               <h2 className="text-sm font-semibold text-slate-800">Company salary slip</h2>
               <p className="text-xs text-slate-500">Generated from your company&apos;s active template</p>
             </div>
+            {allowDownload && mappedCompanyTemplate && (
+              <CompanyPayslipPdfButton templateId={mappedCompanyTemplate.id} recordId={record.id} title={title} />
+            )}
             {allowDownload && <PayslipDownloadButton title={`${title}-Company-Format`} />}
           </div>
           <div className="print-document whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-8 font-sans text-sm leading-7 text-slate-800 shadow-sm">
