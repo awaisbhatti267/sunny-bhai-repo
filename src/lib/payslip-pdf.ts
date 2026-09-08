@@ -84,8 +84,11 @@ export async function fillPayslipPdf(
 
     try {
       const textField = form.getTextField(rawName);
+      const withBorder = textField as typeof textField & {
+        setBorderWidth?: (width: number) => void;
+      };
       try {
-        textField.setBorderWidth(0);
+        withBorder.setBorderWidth?.(0);
       } catch {
         /* optional */
       }
