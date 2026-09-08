@@ -132,6 +132,7 @@ export async function AttendanceContent({
       checkOut: true,
       workHours: true,
       spanHours: true,
+      activeHours: true,
       overtime: true,
       status: true,
       employeeId: true,
@@ -487,7 +488,8 @@ export async function AttendanceContent({
                         a.checkIn,
                         a.checkOut,
                         a.spanHours,
-                        a.workHours
+                        a.workHours,
+                        a.activeHours
                       )
                     : "—"}
                 </td>

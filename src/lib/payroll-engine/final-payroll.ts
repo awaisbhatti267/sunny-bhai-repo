@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import type { FinalPayrollLine } from "./types";
 import {
-  computeDayMinutes,
+  computeDayMinutesFromAttendance,
   expectedMonthPayableMinutes,
   minuteRateFromSalary,
   expectedDailyPayableMinutes,
@@ -65,9 +65,13 @@ export async function computeFinalPayrollForEmployee(params: {
   let totalRegularMinutes = 0;
   for (const att of attendances) {
     if (!att.checkIn || !att.checkOut) continue;
-    const { regularMinutes } = computeDayMinutes(
-      att.checkIn,
-      att.checkOut,
+    const { regularMinutes } = computeDayMinutesFromAttendance(
+      {
+        checkIn: att.checkIn,
+        checkOut: att.checkOut,
+        workHours: att.workHours,
+        activeHours: att.activeHours,
+      },
       ctx.schedule
     );
     totalRegularMinutes += regularMinutes;

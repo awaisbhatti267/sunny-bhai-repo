@@ -56,24 +56,28 @@ export function formatWorkHours(hours: number | null | undefined): string {
   return `${h}h ${m}m`;
 }
 
-/** Prefer span (check-in → check-out); fall back to workHours. */
+/** Prefer paid/active workHours; fall back to wall span. */
 export function displayAttendanceHours(
   spanHours: number | null | undefined,
   workHours?: number | null | undefined
 ): string {
-  return formatWorkHours(spanHours ?? workHours);
+  return formatWorkHours(workHours ?? spanHours);
 }
 
 /**
- * Same times as the clock card: wall clock from check-in → check-out.
- * Ignores stale tiny workHours left by older presence logic.
+ * Prefer stored active work hours (presence), then activeHours, then wall punch span.
  */
 export function displayHoursFromPunch(
   checkIn: Date | string | null | undefined,
   checkOut: Date | string | null | undefined,
   spanHours?: number | null,
-  workHours?: number | null
+  workHours?: number | null,
+  activeHours?: number | null
 ): string {
+  const paid = workHours ?? activeHours;
+  if (paid != null && Number.isFinite(paid) && paid >= 0) {
+    return formatWorkHours(paid);
+  }
   if (checkIn && checkOut) {
     const a = new Date(checkIn).getTime();
     const b = new Date(checkOut).getTime();

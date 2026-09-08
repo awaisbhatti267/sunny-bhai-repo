@@ -10,6 +10,7 @@ import { SidebarClient } from "./SidebarClient";
 import { SIDEBAR_NAV } from "./sidebar-nav";
 import { Topbar } from "./Topbar";
 import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
+import { PresenceKeepAlive } from "@/components/attendance/PresenceKeepAlive";
 
 export function DashboardLayoutClient({
   children,
@@ -79,6 +80,7 @@ export function DashboardLayoutClient({
           />
         }
       >
+        <PresenceKeepAlive />
         {children}
       </DashboardShell>
     </div>

@@ -197,6 +197,7 @@ export async function POST(req: Request) {
             companyId: tenant.companyId,
             ...(needsDateFix ? { date: staleDay } : {}),
             checkOut: closeAt,
+            // Provisional wall span; overwrite with active via finalize below
             workHours: staleSpan,
             spanHours: staleSpan,
             overtime: calcOvertime(staleSpan, workingHours),
@@ -210,14 +211,16 @@ export async function POST(req: Request) {
           endedAt: closeAt,
         });
 
+        // Must await so workHours = active presence before continuing to today's check-in
+        await finalizePresenceOnCheckOut({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: closed.id,
+          checkIn: openSession.checkIn!,
+          checkOut: closeAt,
+        });
+
         afterPunch(async () => {
-          await finalizePresenceOnCheckOut({
-            companyId: tenant.companyId,
-            employeeId,
-            attendanceId: closed.id,
-            checkIn: openSession.checkIn!,
-            checkOut: closeAt,
-          });
           const { syncOvertimeFromAttendance } = await import(
             "@/lib/payroll-engine/sync-overtime"
           );
@@ -265,6 +268,7 @@ export async function POST(req: Request) {
 
         spanHours =
           (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
+        // Provisional wall values; finalizePresence overwrites workHours with active
         workHours = spanHours;
         overtime = calcOvertime(workHours, workingHours);
 
@@ -327,14 +331,15 @@ export async function POST(req: Request) {
           endedAt: checkOutDate,
         });
 
+        const finalized = await finalizePresenceOnCheckOut({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: attendance.id,
+          checkIn: checkInDate!,
+          checkOut: checkOutDate,
+        });
+
         afterPunch(async () => {
-          await finalizePresenceOnCheckOut({
-            companyId: tenant.companyId,
-            employeeId,
-            attendanceId: attendance.id,
-            checkIn: checkInDate!,
-            checkOut: checkOutDate,
-          });
           const { syncOvertimeFromAttendance } = await import(
             "@/lib/payroll-engine/sync-overtime"
           );
@@ -356,7 +361,13 @@ export async function POST(req: Request) {
 
         return Response.json({
           success: true,
-          attendance,
+          attendance: {
+            ...attendance,
+            workHours: finalized.workHours,
+            activeHours: finalized.activeHours,
+            spanHours: finalized.spanHours,
+            overtime: finalized.overtime,
+          },
           closedPriorDay: true,
           sessionDate: day.toISOString(),
         });
@@ -400,11 +411,13 @@ export async function POST(req: Request) {
         companyId: tenant.companyId,
         checkIn: checkInDate,
         checkOut: checkOutDate,
-        workHours,
-        spanHours,
-        overtime,
         status: finalStatus,
         notes: notes || null,
+        // Re-check-in (no checkout): keep prior day hours until next finalize merges.
+        // Checkout path sets hours below / via finalizePresence.
+        ...(checkOutDate
+          ? { workHours, spanHours, overtime }
+          : { checkOut: null }),
       },
     });
 
@@ -423,14 +436,15 @@ export async function POST(req: Request) {
         endedAt: checkOutDate,
       });
 
+      const finalized = await finalizePresenceOnCheckOut({
+        companyId: tenant.companyId,
+        employeeId,
+        attendanceId: attendance.id,
+        checkIn: checkInDate!,
+        checkOut: checkOutDate,
+      });
+
       afterPunch(async () => {
-        await finalizePresenceOnCheckOut({
-          companyId: tenant.companyId,
-          employeeId,
-          attendanceId: attendance.id,
-          checkIn: checkInDate!,
-          checkOut: checkOutDate,
-        });
         const { syncOvertimeFromAttendance } = await import(
           "@/lib/payroll-engine/sync-overtime"
         );
@@ -446,7 +460,16 @@ export async function POST(req: Request) {
         revalidateModule("attendance");
       });
 
-      return Response.json({ success: true, attendance });
+      return Response.json({
+        success: true,
+        attendance: {
+          ...attendance,
+          workHours: finalized.workHours,
+          activeHours: finalized.activeHours,
+          spanHours: finalized.spanHours,
+          overtime: finalized.overtime,
+        },
+      });
     }
 
     afterPunch(async () => {

@@ -1,5 +1,9 @@
 import { db } from "@/lib/db";
-import { computeDayMinutes, expectedMonthPayableMinutes } from "./schedule";
+import {
+  computeDayMinutes,
+  computeDayMinutesFromAttendance,
+  expectedMonthPayableMinutes,
+} from "./schedule";
 import {
   getHolidayDatesForMonth,
   loadEmployeePayrollContext,
@@ -42,11 +46,22 @@ export async function syncOvertimeFromAttendance(params: {
     holidays
   );
 
-  const { otMinutes: rawOt } = computeDayMinutes(
-    params.checkIn,
-    params.checkOut,
-    ctx.schedule
-  );
+  const attendance = await db.attendance.findUnique({
+    where: { id: params.attendanceId },
+    select: { workHours: true, activeHours: true },
+  });
+
+  const { otMinutes: rawOt } = attendance
+    ? computeDayMinutesFromAttendance(
+        {
+          checkIn: params.checkIn,
+          checkOut: params.checkOut,
+          workHours: attendance.workHours,
+          activeHours: attendance.activeHours,
+        },
+        ctx.schedule
+      )
+    : computeDayMinutes(params.checkIn, params.checkOut, ctx.schedule);
   const otMinutes = roundOtMinutes(
     rawOt,
     ctx.otSettings.roundingMinutes

@@ -110,6 +110,38 @@ function segmentSeconds(
   return Math.max(0, (end.getTime() - startedAt.getTime()) / 1000);
 }
 
+/** Segments for the current punch only (same-day re-check-in must not inherit prior session time). */
+function isSegmentInCurrentSession(
+  segmentStartedAt: Date,
+  checkIn: Date | null | undefined
+) {
+  if (!checkIn) return true;
+  // 2s skew: segment may be created a tick before checkIn is persisted
+  return segmentStartedAt.getTime() >= checkIn.getTime() - 2000;
+}
+
+function sumSegmentSeconds(
+  segments: {
+    startedAt: Date;
+    endedAt: Date | null;
+    lastHeartbeatAt: Date;
+    status?: string;
+  }[],
+  now: Date
+) {
+  let total = 0;
+  for (const s of segments) {
+    total += segmentSeconds(
+      s.startedAt,
+      s.endedAt,
+      s.lastHeartbeatAt,
+      now,
+      s.status === "OPEN"
+    );
+  }
+  return total;
+}
+
 export async function getTodayPresenceSummary(
   companyId: string,
   employeeId: string
@@ -131,23 +163,19 @@ export async function getTodayPresenceSummary(
     : [];
 
   const now = new Date();
-  let activeSeconds = 0;
-  for (const s of segments) {
-    activeSeconds += segmentSeconds(
-      s.startedAt,
-      s.endedAt,
-      s.lastHeartbeatAt,
-      now,
-      s.status === "OPEN"
-    );
-  }
+  const sessionSegments = segments.filter((s) =>
+    isSegmentInCurrentSession(s.startedAt, attendance?.checkIn)
+  );
 
-  const open = segments.find((s) => s.status === "OPEN") ?? null;
+  const open =
+    sessionSegments.find((s) => s.status === "OPEN") ??
+    segments.find((s) => s.status === "OPEN") ??
+    null;
   const checkedIn = !!(attendance?.checkIn && !attendance?.checkOut);
   const tracking = checkedIn && !!open;
   const paused = checkedIn && !open;
 
-  // Work session display = wall clock from THIS attendance check-in only
+  // Paid session = active presence only (PC off / sleep does not count)
   let spanSeconds: number | null = null;
   if (attendance?.checkIn) {
     const end = attendance.checkOut ?? now;
@@ -157,7 +185,11 @@ export async function getTodayPresenceSummary(
     );
   }
 
-  const sessionSeconds = spanSeconds ?? Math.floor(activeSeconds);
+  // Current punch only — never carry prior same-day sessions into the live timer
+  const activeSeconds = sumSegmentSeconds(sessionSegments, now);
+
+  const active = Math.floor(activeSeconds);
+  const sessionSeconds = active;
 
   return {
     attendance,
@@ -166,11 +198,11 @@ export async function getTodayPresenceSummary(
     paused,
     pauseReason: paused ? ("SLEEP_OR_OFFLINE" as const) : null,
     sessionSeconds,
-    activeSeconds: sessionSeconds,
+    activeSeconds: active,
     spanSeconds,
     openSegmentId: open?.id ?? null,
     lastHeartbeatAt: open?.lastHeartbeatAt?.toISOString() ?? null,
-    segments: segments.map((s) => ({
+    segments: sessionSegments.map((s) => ({
       id: s.id,
       startedAt: s.startedAt.toISOString(),
       endedAt: s.endedAt?.toISOString() ?? null,
@@ -207,6 +239,9 @@ export async function heartbeatPresence(opts: {
     };
   }
 
+  // Close segments past heartbeat grace before extending / opening a new one
+  await finalizeStalePresenceSegments(companyId, employeeId);
+
   const now = new Date();
   let open = await db.attendancePresenceSegment.findFirst({
     where: { companyId, employeeId, status: "OPEN" },
@@ -225,6 +260,7 @@ export async function heartbeatPresence(opts: {
       data: { lastHeartbeatAt: now },
     });
   } else {
+    // Resume after sleep: new OPEN segment; prior closed at lastHeartbeatAt
     open = await db.attendancePresenceSegment.create({
       data: {
         companyId,
@@ -243,13 +279,14 @@ export async function heartbeatPresence(opts: {
     });
   }
 
-  // Closed segments once + current open — cheaper than full getTodayPresenceSummary
+  // Closed segments for THIS check-in only (+ current open)
   const closed = await db.attendancePresenceSegment.findMany({
     where: {
       companyId,
       employeeId,
       attendanceId: attendance.id,
       status: "CLOSED",
+      startedAt: { gte: new Date(attendance.checkIn.getTime() - 2000) },
     },
     select: { startedAt: true, endedAt: true, lastHeartbeatAt: true },
   });
@@ -272,24 +309,25 @@ export async function heartbeatPresence(opts: {
     true
   );
 
-  // Work session = wall clock from this check-in (matches card / today summary)
+  // Paid session = active presence; span kept for audit only
   const spanSeconds = Math.max(
     0,
     Math.floor((now.getTime() - attendance.checkIn.getTime()) / 1000)
   );
-  const sessionSeconds = spanSeconds;
+  const active = Math.floor(activeSeconds);
+  const sessionSeconds = active;
 
   return {
     ok: true as const,
     paused: false,
     openSegmentId: open.id,
     sessionSeconds,
-    activeSeconds: Math.floor(activeSeconds),
+    activeSeconds: active,
     spanSeconds,
     tracking: true,
     summary: {
       sessionSeconds,
-      activeSeconds: Math.floor(activeSeconds),
+      activeSeconds: active,
       spanSeconds,
       tracking: true,
       paused: false,
@@ -350,6 +388,8 @@ export async function startPresenceOnCheckIn(opts: {
   employeeId: string;
   attendanceId: string;
 }) {
+  const now = new Date();
+
   // Close every OPEN segment so Work session never continues an old timer
   await db.attendancePresenceSegment.updateMany({
     where: {
@@ -359,12 +399,25 @@ export async function startPresenceOnCheckIn(opts: {
     },
     data: {
       status: "CLOSED",
-      endedAt: new Date(),
+      endedAt: now,
       endReason: "CHECKOUT",
     },
   });
 
-  const now = new Date();
+  // Fresh punch: detach prior same-day segments from this attendance row so
+  // they no longer inflate the live timer (payroll finalize still can sum by day).
+  await db.attendancePresenceSegment.updateMany({
+    where: {
+      companyId: opts.companyId,
+      employeeId: opts.employeeId,
+      attendanceId: opts.attendanceId,
+      status: "CLOSED",
+    },
+    data: {
+      attendanceId: null,
+    },
+  });
+
   return db.attendancePresenceSegment.create({
     data: {
       companyId: opts.companyId,
@@ -378,8 +431,9 @@ export async function startPresenceOnCheckIn(opts: {
 }
 
 /**
- * Close presence segments. Display hours = wall clock (check-in → check-out).
- * activeHours kept for analytics; workHours mirrors span so lists match the card.
+ * Close presence segments. Paid hours = active presence only (not wall clock).
+ * spanHours kept as check-in → check-out audit; workHours = activeHours.
+ * Day total includes prior same-day sessions (segments unlinked on re-check-in).
  */
 export async function finalizePresenceOnCheckOut(opts: {
   companyId: string;
@@ -394,6 +448,12 @@ export async function finalizePresenceOnCheckOut(opts: {
     reason: "CHECKOUT",
   });
 
+  const dayStart = new Date(opts.checkIn);
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setHours(23, 59, 59, 999);
+
+  // This punch + any prior sessions that day (unlinked on re-check-in still count for pay)
   const segments = await db.attendancePresenceSegment.findMany({
     where: {
       companyId: opts.companyId,
@@ -402,16 +462,32 @@ export async function finalizePresenceOnCheckOut(opts: {
         { attendanceId: opts.attendanceId },
         {
           attendanceId: null,
-          startedAt: { gte: opts.checkIn },
+          startedAt: { gte: dayStart, lte: dayEnd },
         },
       ],
     },
   });
 
-  let activeSeconds = 0;
-  for (const s of segments) {
+  const sessionSegments = segments.filter((s) =>
+    isSegmentInCurrentSession(s.startedAt, opts.checkIn)
+  );
+  const priorSegments = segments.filter(
+    (s) => !isSegmentInCurrentSession(s.startedAt, opts.checkIn)
+  );
+
+  let thisSessionSeconds = 0;
+  for (const s of sessionSegments) {
     const end = s.endedAt ?? s.lastHeartbeatAt;
-    activeSeconds += Math.max(
+    thisSessionSeconds += Math.max(
+      0,
+      (end.getTime() - s.startedAt.getTime()) / 1000
+    );
+  }
+
+  let priorSeconds = 0;
+  for (const s of priorSegments) {
+    const end = s.endedAt ?? s.lastHeartbeatAt;
+    priorSeconds += Math.max(
       0,
       (end.getTime() - s.startedAt.getTime()) / 1000
     );
@@ -419,20 +495,26 @@ export async function finalizePresenceOnCheckOut(opts: {
 
   const spanHours =
     (opts.checkOut.getTime() - opts.checkIn.getTime()) / (1000 * 60 * 60);
-  const activeHours = activeSeconds / 3600;
+  const thisSessionHours = thisSessionSeconds / 3600;
+  const activeHours = (priorSeconds + thisSessionSeconds) / 3600;
   const { workingHours } = await companyPresenceSettings(opts.companyId);
-  // Overtime from wall-clock span (same as what employee sees on the card)
-  const overtime = Math.max(0, spanHours - workingHours);
+  const overtime = Math.max(0, activeHours - workingHours);
 
   await db.attendance.update({
     where: { id: opts.attendanceId },
     data: {
       spanHours,
       activeHours,
-      workHours: spanHours,
+      workHours: activeHours,
       overtime,
     },
   });
 
-  return { activeHours, spanHours, overtime };
+  return {
+    activeHours,
+    spanHours,
+    overtime,
+    workHours: activeHours,
+    thisSessionHours,
+  };
 }

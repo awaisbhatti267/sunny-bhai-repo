@@ -64,7 +64,6 @@ export function EmployeeClockCard({
     (data: {
       sessionSeconds?: number;
       activeSeconds?: number;
-      spanSeconds?: number | null;
       tracking?: boolean;
       paused?: boolean;
       attendance?: {
@@ -74,7 +73,8 @@ export function EmployeeClockCard({
         status?: string;
       } | null;
     }) => {
-      const secs = data.spanSeconds ?? data.sessionSeconds ?? data.activeSeconds ?? 0;
+      // Prefer active presence seconds (not wall-clock span while PC was off)
+      const secs = data.sessionSeconds ?? data.activeSeconds ?? 0;
       setSessionSeconds(secs);
       sessionBaseRef.current = secs;
       sessionBaseAtRef.current = Date.now();
@@ -143,12 +143,12 @@ export function EmployeeClockCard({
   }, [applyPresence]);
 
   const heartbeatInflight = useRef(false);
+  const syncingFromServerRef = useRef(false);
 
   const sendHeartbeat = useCallback(async () => {
     if (!checkInRef.current || checkOut) return;
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-      return;
-    }
+    // Keep beating while tab is hidden (YouTube / VS Code / other apps) —
+    // only laptop sleep or fully closed browser stops JS and pauses time.
     if (heartbeatInflight.current) return;
     heartbeatInflight.current = true;
     try {
@@ -166,7 +166,6 @@ export function EmployeeClockCard({
       if (!res.ok || !res.data) return;
       applyPresence({
         sessionSeconds: res.data.sessionSeconds ?? res.data.activeSeconds,
-        spanSeconds: res.data.spanSeconds,
         tracking: res.data.tracking,
         paused: res.data.pausedState ?? res.data.paused,
       });
@@ -201,8 +200,18 @@ export function EmployeeClockCard({
 
     const onVis = () => {
       if (document.visibilityState === "visible") {
-        void loadPresence();
-        void sendHeartbeat();
+        // Freeze local tick until server sync — avoids brief wall-clock jump
+        // (e.g. 13m → 2m) after returning from another tab.
+        syncingFromServerRef.current = true;
+        sessionBaseAtRef.current = Date.now();
+        void (async () => {
+          try {
+            await loadPresence();
+            await sendHeartbeat();
+          } finally {
+            syncingFromServerRef.current = false;
+          }
+        })();
       }
     };
     document.addEventListener("visibilitychange", onVis);
@@ -216,13 +225,22 @@ export function EmployeeClockCard({
   useEffect(() => {
     const id = window.setInterval(() => {
       if (!checkInRef.current || checkOut) return;
+      if (syncingFromServerRef.current) {
+        setSessionSeconds(sessionBaseRef.current);
+        return;
+      }
+      // Freeze while presence is paused (sleep / no heartbeat)
+      if (!tracking || paused) {
+        setSessionSeconds(sessionBaseRef.current);
+        return;
+      }
       const elapsed = Math.floor(
         (Date.now() - sessionBaseAtRef.current) / 1000
       );
       setSessionSeconds(sessionBaseRef.current + elapsed);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [checkIn, checkOut, tracking]);
+  }, [checkIn, checkOut, tracking, paused]);
 
   const clock = async (mode: "in" | "out") => {
     setLoading(true);
@@ -270,6 +288,8 @@ export function EmployeeClockCard({
         setSessionSeconds(0);
       } else {
         setCheckOut(new Date().toISOString());
+        // Freeze timer at current active total for this punch
+        sessionBaseAtRef.current = Date.now();
       }
     }
     setLoading(false);
@@ -284,7 +304,7 @@ export function EmployeeClockCard({
       void loadPresence();
       return;
     }
-    // Soft refresh list in background — do not block the clock
+    // Soft refresh — after check-in this resets timer to server (0 for new punch)
     void loadPresence();
     router.refresh();
   };

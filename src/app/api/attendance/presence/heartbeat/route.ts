@@ -31,7 +31,18 @@ export async function POST(req: Request) {
     });
 
     if (!result.ok) {
-      return apiError(result.error || "Heartbeat failed", 400, "VALIDATION");
+      // Not checked in — soft success so dashboard keepalive is quiet
+      return Response.json({
+        success: true,
+        paused: false,
+        openSegmentId: null,
+        sessionSeconds: 0,
+        activeSeconds: 0,
+        spanSeconds: null,
+        tracking: false,
+        pausedState: false,
+        checkedIn: false,
+      });
     }
 
     return Response.json({
@@ -43,6 +54,7 @@ export async function POST(req: Request) {
       spanSeconds: result.spanSeconds,
       tracking: result.tracking,
       pausedState: result.paused,
+      checkedIn: true,
     });
   } catch (err) {
     return serverError("attendance-presence-heartbeat", err, "Heartbeat failed");

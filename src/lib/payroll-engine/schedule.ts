@@ -77,6 +77,34 @@ export function minuteRateFromSalary(
 }
 
 /**
+ * Compute payable minutes from a raw span (wall clock or active presence minutes).
+ * Break deducted when span >= 50% of expected gross span.
+ */
+export function computeDayMinutesFromSpan(
+  spanMinutesRaw: number,
+  schedule: WorkScheduleDTO
+): {
+  spanMinutes: number;
+  payableMinutes: number;
+  regularMinutes: number;
+  otMinutes: number;
+} {
+  const spanMinutes = Math.max(0, spanMinutesRaw);
+  const grossSpan = grossSpanMinutes(schedule);
+  const expectedDaily = expectedDailyPayableMinutes(schedule);
+
+  let payableMinutes = spanMinutes;
+  if (spanMinutes >= grossSpan * 0.5) {
+    payableMinutes = Math.max(0, spanMinutes - schedule.breakMinutes);
+  }
+
+  const regularMinutes = Math.min(payableMinutes, expectedDaily);
+  const otMinutes = Math.max(0, payableMinutes - expectedDaily);
+
+  return { spanMinutes, payableMinutes, regularMinutes, otMinutes };
+}
+
+/**
  * Compute payable minutes from check-in/out (server timestamps).
  * Break deducted when span >= 50% of expected gross span.
  */
@@ -96,16 +124,30 @@ export function computeDayMinutes(
     0,
     (end.getTime() - checkIn.getTime()) / (1000 * 60)
   );
-  const grossSpan = grossSpanMinutes(schedule);
-  const expectedDaily = expectedDailyPayableMinutes(schedule);
+  return computeDayMinutesFromSpan(spanMinutes, schedule);
+}
 
-  let payableMinutes = spanMinutes;
-  if (spanMinutes >= grossSpan * 0.5) {
-    payableMinutes = Math.max(0, spanMinutes - schedule.breakMinutes);
+/**
+ * Prefer attendance.workHours / activeHours (presence) when set; else punch span.
+ */
+export function computeDayMinutesFromAttendance(
+  att: {
+    checkIn: Date;
+    checkOut: Date | null;
+    workHours?: number | null;
+    activeHours?: number | null;
+  },
+  schedule: WorkScheduleDTO,
+  now: Date = new Date()
+): {
+  spanMinutes: number;
+  payableMinutes: number;
+  regularMinutes: number;
+  otMinutes: number;
+} {
+  const hours = att.workHours ?? att.activeHours;
+  if (hours != null && Number.isFinite(hours) && hours >= 0) {
+    return computeDayMinutesFromSpan(hours * 60, schedule);
   }
-
-  const regularMinutes = Math.min(payableMinutes, expectedDaily);
-  const otMinutes = Math.max(0, payableMinutes - expectedDaily);
-
-  return { spanMinutes, payableMinutes, regularMinutes, otMinutes };
+  return computeDayMinutes(att.checkIn, att.checkOut, schedule, now);
 }

@@ -48,6 +48,7 @@ export async function EmployeeAttendanceEss({ employeeId, companyId }: Props) {
         checkOut: true,
         workHours: true,
         spanHours: true,
+        activeHours: true,
       },
       orderBy: { date: "desc" },
       take: 40,
@@ -150,7 +151,7 @@ export async function EmployeeAttendanceEss({ employeeId, companyId }: Props) {
                       {" → "}
                       {formatClockTime(r.checkOut, timeZone)}
                       {r.checkOut
-                        ? ` · ${displayHoursFromPunch(r.checkIn, r.checkOut, r.spanHours, r.workHours)}`
+                        ? ` · ${displayHoursFromPunch(r.checkIn, r.checkOut, r.spanHours, r.workHours, r.activeHours)}`
                         : ""}
                     </p>
                   </div>

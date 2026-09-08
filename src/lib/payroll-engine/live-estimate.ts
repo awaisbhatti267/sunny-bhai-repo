@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import type { LiveEarningsResult } from "./types";
 import {
-  computeDayMinutes,
+  computeDayMinutesFromAttendance,
   expectedMonthPayableMinutes,
   minuteRateFromSalary,
   minutesToLabel,
@@ -94,9 +94,14 @@ export async function computeLiveEarnings(
   for (const att of attendances) {
     if (!att.checkIn) continue;
     const isToday = att.date.getTime() === todayStart.getTime();
-    const { regularMinutes, otMinutes } = computeDayMinutes(
-      att.checkIn,
-      att.checkOut,
+    // Closed days: pay from active workHours. Open today without workHours: wall to now.
+    const { regularMinutes, otMinutes } = computeDayMinutesFromAttendance(
+      {
+        checkIn: att.checkIn,
+        checkOut: att.checkOut,
+        workHours: att.workHours,
+        activeHours: att.activeHours,
+      },
       ctx.schedule,
       asOf
     );
