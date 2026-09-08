@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import {
   APPROVER_ROLES,
@@ -28,6 +29,36 @@ import {
 import { parseBody, serverError } from "@/lib/validate";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/dates";
 import { attendanceCreateSchema } from "@/lib/validators";
+
+/** Run after HTTP response so check-in/out stays fast. */
+function afterPunch(task: () => Promise<void>) {
+  after(() => {
+    void task().catch((err) =>
+      console.error("[attendance] background punch work failed", err)
+    );
+  });
+}
+
+/** Close open presence segments in one write (critical path). */
+async function closeOpenPresenceFast(opts: {
+  companyId: string;
+  employeeId: string;
+  endedAt: Date;
+}) {
+  await db.attendancePresenceSegment.updateMany({
+    where: {
+      companyId: opts.companyId,
+      employeeId: opts.employeeId,
+      status: "OPEN",
+    },
+    data: {
+      status: "CLOSED",
+      endedAt: opts.endedAt,
+      endReason: "CHECKOUT",
+      lastHeartbeatAt: opts.endedAt,
+    },
+  });
+}
 
 function combineDateTime(
   dateInput: string | Date,
@@ -173,18 +204,31 @@ export async function POST(req: Request) {
           },
         });
 
-        await finalizePresenceOnCheckOut({
+        await closeOpenPresenceFast({
           companyId: tenant.companyId,
           employeeId,
-          attendanceId: closed.id,
-          checkIn: openSession.checkIn,
-          checkOut: closeAt,
+          endedAt: closeAt,
         });
 
-        await repairAttendanceDatesToCheckInDay(
-          tenant.companyId,
-          latePolicy.timeZone
-        );
+        afterPunch(async () => {
+          await finalizePresenceOnCheckOut({
+            companyId: tenant.companyId,
+            employeeId,
+            attendanceId: closed.id,
+            checkIn: openSession.checkIn!,
+            checkOut: closeAt,
+          });
+          const { syncOvertimeFromAttendance } = await import(
+            "@/lib/payroll-engine/sync-overtime"
+          );
+          await syncOvertimeFromAttendance({
+            companyId: tenant.companyId,
+            employeeId,
+            attendanceId: closed.id,
+            checkIn: openSession.checkIn!,
+            checkOut: closeAt,
+          });
+        });
       }
     }
 
@@ -277,39 +321,42 @@ export async function POST(req: Request) {
           });
         }
 
-        await finalizePresenceOnCheckOut({
+        await closeOpenPresenceFast({
           companyId: tenant.companyId,
           employeeId,
-          attendanceId: attendance.id,
-          checkIn: checkInDate,
-          checkOut: checkOutDate,
+          endedAt: checkOutDate,
         });
 
-        const { syncOvertimeFromAttendance } = await import(
-          "@/lib/payroll-engine/sync-overtime"
-        );
-        await syncOvertimeFromAttendance({
-          companyId: tenant.companyId,
-          employeeId,
-          attendanceId: attendance.id,
-          checkIn: checkInDate,
-          checkOut: checkOutDate,
+        afterPunch(async () => {
+          await finalizePresenceOnCheckOut({
+            companyId: tenant.companyId,
+            employeeId,
+            attendanceId: attendance.id,
+            checkIn: checkInDate!,
+            checkOut: checkOutDate,
+          });
+          const { syncOvertimeFromAttendance } = await import(
+            "@/lib/payroll-engine/sync-overtime"
+          );
+          await syncOvertimeFromAttendance({
+            companyId: tenant.companyId,
+            employeeId,
+            attendanceId: attendance.id,
+            checkIn: checkInDate!,
+            checkOut: checkOutDate,
+          });
+          await repairAttendanceDatesToCheckInDay(
+            tenant.companyId,
+            latePolicy.timeZone
+          );
+          await syncTodayAttendanceLateStatuses(tenant.companyId);
+          const { revalidateModule } = await import("@/lib/revalidate");
+          revalidateModule("attendance");
         });
 
-        const fresh = await db.attendance.findUnique({
-          where: { id: attendance.id },
-        });
-
-        const { revalidateModule } = await import("@/lib/revalidate");
-        await repairAttendanceDatesToCheckInDay(
-          tenant.companyId,
-          latePolicy.timeZone
-        );
-        await syncTodayAttendanceLateStatuses(tenant.companyId);
-        revalidateModule("attendance");
         return Response.json({
           success: true,
-          attendance: fresh ?? attendance,
+          attendance,
           closedPriorDay: true,
           sessionDate: day.toISOString(),
         });
@@ -370,34 +417,45 @@ export async function POST(req: Request) {
     }
 
     if (isSelf && checkInDate && checkOutDate) {
-      await finalizePresenceOnCheckOut({
+      await closeOpenPresenceFast({
         companyId: tenant.companyId,
         employeeId,
-        attendanceId: attendance.id,
-        checkIn: checkInDate,
-        checkOut: checkOutDate,
+        endedAt: checkOutDate,
       });
 
-      const { syncOvertimeFromAttendance } = await import(
-        "@/lib/payroll-engine/sync-overtime"
-      );
-      await syncOvertimeFromAttendance({
-        companyId: tenant.companyId,
-        employeeId,
-        attendanceId: attendance.id,
-        checkIn: checkInDate,
-        checkOut: checkOutDate,
+      afterPunch(async () => {
+        await finalizePresenceOnCheckOut({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: attendance.id,
+          checkIn: checkInDate!,
+          checkOut: checkOutDate,
+        });
+        const { syncOvertimeFromAttendance } = await import(
+          "@/lib/payroll-engine/sync-overtime"
+        );
+        await syncOvertimeFromAttendance({
+          companyId: tenant.companyId,
+          employeeId,
+          attendanceId: attendance.id,
+          checkIn: checkInDate!,
+          checkOut: checkOutDate,
+        });
+        await syncTodayAttendanceLateStatuses(tenant.companyId);
+        const { revalidateModule } = await import("@/lib/revalidate");
+        revalidateModule("attendance");
       });
+
+      return Response.json({ success: true, attendance });
     }
 
-    const fresh = await db.attendance.findUnique({
-      where: { id: attendance.id },
+    afterPunch(async () => {
+      await syncTodayAttendanceLateStatuses(tenant.companyId);
+      const { revalidateModule } = await import("@/lib/revalidate");
+      revalidateModule("attendance");
     });
 
-    const { revalidateModule } = await import("@/lib/revalidate");
-    await syncTodayAttendanceLateStatuses(tenant.companyId);
-    revalidateModule("attendance");
-    return Response.json({ success: true, attendance: fresh ?? attendance });
+    return Response.json({ success: true, attendance });
   } catch (err) {
     return serverError("attendance", err, "Failed to mark attendance");
   }

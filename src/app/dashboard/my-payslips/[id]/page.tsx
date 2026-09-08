@@ -7,8 +7,8 @@ import { getMyEmployeeId, requirePageTenant } from "@/lib/tenant";
 import { canEmployeeDownloadPayslip } from "@/lib/payslip-access";
 import { PayslipDownloadButton } from "@/components/payroll/PayslipDownloadButton";
 import { AutoDownloadTrigger } from "@/components/payroll/AutoDownloadTrigger";
-import { CompanyPayslipPdfButton } from "@/components/payroll/CompanyPayslipPdfButton";
-import { mergePayslipTemplate, payslipMergeVars } from "@/lib/payslip-templates";
+import { hasDocxPayslipTemplate, hasFillablePdfPayslipTemplate } from "@/lib/payslip-templates";
+import { CompanyPayslipDownloadButton } from "@/components/payroll/CompanyPayslipDownloadButton";
 
 const MONTHS = [
   "January",
@@ -62,39 +62,26 @@ export default async function MyPayslipDetailPage({
 
   const companyTemplate = await db.payslipTemplate.findFirst({
     where: { companyId: tenant.companyId, isActive: true },
-    include: { company: { select: { name: true, currency: true } } },
   });
+  const hasCompanyDocx = hasDocxPayslipTemplate(companyTemplate);
+  const hasCompanyPdf = hasFillablePdfPayslipTemplate(companyTemplate);
 
   const emp = record.employee;
   const gross = record.basicSalary + record.allowances + record.overtime;
   const totalDeductions = record.deductions + record.tax;
   const net = record.netPay;
   const title = `Payslip-${emp.empCode}-${MONTHS[record.month - 1]}-${record.year}`;
-  const mergedCompanySlip = companyTemplate
-    ? mergePayslipTemplate(
-        companyTemplate.content,
-        payslipMergeVars({
-          companyName: companyTemplate.company.name,
-          currency: companyTemplate.company.currency,
-          employee: emp,
-          record,
-        })
-      )
-    : null;
-  const mappedCompanyTemplate = companyTemplate?.referenceUrl && companyTemplate.fieldMappings && companyTemplate.fieldMappings !== "[]"
-    ? companyTemplate
-    : null;
 
   return (
     <div className="max-w-2xl space-y-4">
-      <div className="flex items-center gap-3 print:hidden">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
         <Link
           href="/dashboard/my-payslips"
           className="p-2 hover:bg-slate-100 rounded-lg"
         >
           <ArrowLeft className="w-4 h-4 text-slate-500" />
         </Link>
-        <div className="flex-1">
+        <div className="flex-1 min-w-[10rem]">
           <h1 className="text-xl font-bold text-slate-800">My Payslip</h1>
           <p className="text-sm text-slate-500">
             {MONTHS[record.month - 1]} {record.year}
@@ -104,7 +91,23 @@ export default async function MyPayslipDetailPage({
           </p>
         </div>
         {allowDownload ? (
-          <PayslipDownloadButton title={title} />
+          <>
+            <PayslipDownloadButton title={title} />
+            {hasCompanyDocx && (
+              <CompanyPayslipDownloadButton
+                payrollId={record.id}
+                requestId={sp.requestId}
+              />
+            )}
+            {hasCompanyPdf && (
+              <CompanyPayslipDownloadButton
+                payrollId={record.id}
+                requestId={sp.requestId}
+                format="pdf"
+                label="Company format (.pdf)"
+              />
+            )}
+          </>
         ) : (
           <Link
             href="/dashboard/my-payslips"
@@ -219,22 +222,12 @@ export default async function MyPayslipDetailPage({
         </div>
       </div>
 
-      {mergedCompanySlip && (
-        <section className="space-y-3 print:break-before-page">
-          <div className="flex items-center justify-between gap-3 print:hidden">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-800">Company salary slip</h2>
-              <p className="text-xs text-slate-500">Generated from your company&apos;s active template</p>
-            </div>
-            {allowDownload && mappedCompanyTemplate && (
-              <CompanyPayslipPdfButton templateId={mappedCompanyTemplate.id} recordId={record.id} title={title} />
-            )}
-            {allowDownload && <PayslipDownloadButton title={`${title}-Company-Format`} />}
-          </div>
-          <div className="print-document whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-8 font-sans text-sm leading-7 text-slate-800 shadow-sm">
-            {mergedCompanySlip}
-          </div>
-        </section>
+      {allowDownload && (hasCompanyDocx || hasCompanyPdf) && (
+        <div className="print:hidden rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          Use company format download for official layout
+          {hasCompanyDocx ? " (Word)" : ""}
+          {hasCompanyPdf ? " (PDF)" : ""}. The view above is the system EmpHCM copy.
+        </div>
       )}
     </div>
   );

@@ -78,6 +78,19 @@ export async function PayrollContent({
     ...viaEmp,
   };
 
+  // Heal stale open snapshots (employee salary changed after last payroll run).
+  if (tenant?.companyId) {
+    const { syncOpenPayrollMismatches } = await import(
+      "@/lib/payroll-engine/sync-open-payroll"
+    );
+    await syncOpenPayrollMismatches({
+      companyId: tenant.companyId,
+      month,
+      year,
+      employeeId: selectedEmployeeId,
+    });
+  }
+
   const [payrollRecords, total, aggregates, processed] = await Promise.all([
     db.payrollRecord.findMany({
       where,

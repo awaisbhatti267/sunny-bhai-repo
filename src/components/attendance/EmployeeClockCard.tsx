@@ -244,15 +244,7 @@ export function EmployeeClockCard({
             status: status || "PRESENT",
           };
 
-    const res = await apiFetch("/api/attendance", {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error || "Failed to update attendance");
-      return;
-    }
+    // Optimistic UI: stop timer / show punch immediately (do not wait 5–15s)
     if (mode === "in") {
       const ci = time;
       setCheckIn(ci);
@@ -266,7 +258,8 @@ export function EmployeeClockCard({
       sessionBaseRef.current = 0;
       sessionBaseAtRef.current = Date.now();
     } else {
-      // Multi-day close: clear card so today can clock in again
+      setTracking(false);
+      setPaused(false);
       if (sessionDateKey !== today) {
         setCheckIn(null);
         checkInRef.current = null;
@@ -275,12 +268,24 @@ export function EmployeeClockCard({
         sessionDateRef.current = today;
         setSessionDateKey(today);
         setSessionSeconds(0);
-        setTracking(false);
       } else {
         setCheckOut(new Date().toISOString());
       }
     }
-    await loadPresence();
+    setLoading(false);
+
+    const res = await apiFetch("/api/attendance", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      setError(res.error || "Failed to update attendance");
+      // Soft recover presence state on failure
+      void loadPresence();
+      return;
+    }
+    // Soft refresh list in background — do not block the clock
+    void loadPresence();
     router.refresh();
   };
 

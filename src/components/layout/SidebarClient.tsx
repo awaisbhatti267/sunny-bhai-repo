@@ -32,6 +32,7 @@ import {
   Wallet,
   UserRound,
   FileStack,
+  ShieldAlert,
   X,
   Search,
 } from "lucide-react";
@@ -64,6 +65,7 @@ const ICONS: Record<SidebarIconKey, ComponentType<{ className?: string }>> = {
   Wallet,
   UserRound,
   FileStack,
+  ShieldAlert,
 };
 
 type Props = {

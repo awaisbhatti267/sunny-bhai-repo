@@ -12,6 +12,7 @@
   --brand-primary-ring: rgba(37, 99, 235, 0.22);
   --brand-on-primary: #ffffff;
   --brand-on-secondary: #ffffff;
+  --font-nico-moji: "Nico Moji", "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -198,5 +199,24 @@ main {
   .print-accent-bar {
     background-image: none !important;
     background-color: #2563eb !important; /* blue-600 */
+  }
+}
+
+@keyframes logo-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-logo-marquee {
+  animation: logo-marquee 32s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-logo-marquee {
+    animation: none;
   }
 }

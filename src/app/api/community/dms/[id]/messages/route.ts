@@ -31,25 +31,26 @@ export async function GET(
 
   try {
     const { id: conversationId } = await params;
+    const isAdmin = tenant.role === "SUPER_ADMIN";
     const conv = await db.directConversation.findFirst({
       where: { id: conversationId, companyId: tenant.companyId },
       select: {
         id: true,
         members: {
-          where: { userId: tenant.userId },
-          select: { id: true },
-          take: 1,
+          where: isAdmin ? undefined : { userId: tenant.userId },
+          select: { id: true, userId: true },
+          take: isAdmin ? 2 : 1,
         },
       },
     });
     if (!conv) return apiError("Conversation not found", 404, "NOT_FOUND");
-    if (!conv.members[0]) {
+    if (!isAdmin && !conv.members[0]) {
       return apiError("Not allowed", 403, "FORBIDDEN");
     }
 
     const { searchParams } = new URL(req.url);
     const after = searchParams.get("after");
-    const take = 50;
+    const take = 100;
 
     if (after) {
       const messages = await db.directMessage.findMany({
@@ -62,13 +63,14 @@ export async function GET(
         orderBy: { createdAt: "asc" },
         take,
       });
-      if (messages.length > 0) {
+      if (messages.length > 0 && !isAdmin) {
         void markDmRead(conversationId, tenant.userId);
       }
       return Response.json({
         success: true,
         messages,
         currentUserId: tenant.userId,
+        moderation: isAdmin,
       });
     }
 
@@ -79,12 +81,15 @@ export async function GET(
       take,
     });
 
-    void markDmRead(conversationId, tenant.userId);
+    if (!isAdmin) {
+      void markDmRead(conversationId, tenant.userId);
+    }
 
     return Response.json({
       success: true,
       messages: latest.reverse(),
       currentUserId: tenant.userId,
+      moderation: isAdmin,
     });
   } catch (err) {
     return serverError("community-dm-messages", err, "Failed to load messages");

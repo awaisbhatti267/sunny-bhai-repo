@@ -1,43 +1,106 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Loader2, Save, Upload } from "lucide-react";
-import { PAYSLIP_TEMPLATE_SAMPLE, PAYSLIP_TEMPLATE_VARIABLES } from "@/lib/payslip-templates";
-import { PayslipPdfMapper } from "@/components/payroll/PayslipPdfMapper";
-import type { PayslipPdfFieldMapping } from "@/lib/payslip-templates";
+import {
+  CheckCircle2,
+  FileText,
+  FileType,
+  Loader2,
+  Save,
+  Upload,
+  AlertTriangle,
+} from "lucide-react";
+import {
+  PAYSLIP_TEMPLATE_VARIABLES,
+  parsePayslipTemplateVariables,
+} from "@/lib/payslip-templates";
 
 type Template = {
   id: string;
   name: string;
   content: string;
-  fieldMappings: string | null;
+  variables: string | null;
   referenceUrl: string | null;
   referenceName: string | null;
   referenceType: string | null;
   isActive: boolean;
 };
 
+type FileRef = { url: string; name: string; type: string };
+
+type Analysis = {
+  found: string[];
+  known: string[];
+  unknown: string[];
+  missing: string[];
+};
+
 export function PayslipTemplateSettings() {
-  const fileRef = useRef<HTMLInputElement>(null);
+  const docxRef = useRef<HTMLInputElement>(null);
+  const pdfRef = useRef<HTMLInputElement>(null);
   const [template, setTemplate] = useState<Template | null>(null);
   const [name, setName] = useState("Company Payslip");
-  const [content, setContent] = useState(PAYSLIP_TEMPLATE_SAMPLE);
-  const [fieldMappings, setFieldMappings] = useState("[]");
-  const [reference, setReference] = useState<{ url: string; name: string; type: string } | null>(null);
+  const [docx, setDocx] = useState<FileRef | null>(null);
+  const [pdf, setPdf] = useState<FileRef | null>(null);
+  const [docxAnalysis, setDocxAnalysis] = useState<Analysis | null>(null);
+  const [pdfAnalysis, setPdfAnalysis] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [savingDocx, setSavingDocx] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
+  const [uploadingDocx, setUploadingDocx] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [inspectingDocx, setInspectingDocx] = useState(false);
+  const [inspectingPdf, setInspectingPdf] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const parsedMappings = (() => {
+  const inspectDocx = async (file: FileRef) => {
+    setInspectingDocx(true);
     try {
-      const parsed = JSON.parse(fieldMappings);
-      return Array.isArray(parsed) ? parsed as PayslipPdfFieldMapping[] : [];
-    } catch {
-      return [];
+      const res = await fetch("/api/payroll/templates/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(file),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not inspect Word file");
+      setDocxAnalysis({
+        found: data.found || [],
+        known: data.known || [],
+        unknown: data.unknown || [],
+        missing: data.missing || [],
+      });
+    } catch (e) {
+      setDocxAnalysis(null);
+      setError(e instanceof Error ? e.message : "Inspect failed");
+    } finally {
+      setInspectingDocx(false);
     }
-  })();
+  };
+
+  const inspectPdf = async (file: FileRef) => {
+    setInspectingPdf(true);
+    try {
+      const res = await fetch("/api/payroll/templates/inspect-pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(file),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not inspect PDF fields");
+      setPdfAnalysis({
+        found: data.found || [],
+        known: data.known || [],
+        unknown: data.unknown || [],
+        missing: data.missing || [],
+      });
+    } catch (e) {
+      setPdfAnalysis(null);
+      setError(e instanceof Error ? e.message : "PDF inspect failed");
+    } finally {
+      setInspectingPdf(false);
+    }
+  };
 
   useEffect(() => {
     fetch("/api/payroll/templates")
@@ -47,40 +110,114 @@ export function PayslipTemplateSettings() {
         if (active) {
           setTemplate(active);
           setName(active.name);
-          setContent(active.content);
-          setFieldMappings(active.fieldMappings || "[]");
-          if (active.referenceUrl) setReference({ url: active.referenceUrl, name: active.referenceName || "Reference file", type: active.referenceType || "" });
+          if (active.referenceUrl && /\.docx($|\?)/i.test(active.referenceName || active.referenceUrl)) {
+            const file = {
+              url: active.referenceUrl,
+              name: active.referenceName || "template.docx",
+              type:
+                active.referenceType ||
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            };
+            setDocx(file);
+            void inspectDocx(file);
+          }
+          const pdfMeta = parsePayslipTemplateVariables(active.variables).pdf;
+          if (pdfMeta?.url) {
+            const file = {
+              url: pdfMeta.url,
+              name: pdfMeta.name || "template.pdf",
+              type: pdfMeta.type || "application/pdf",
+            };
+            setPdf(file);
+            void inspectPdf(file);
+          }
         }
       })
       .catch(() => setError("Could not load payslip template"))
       .finally(() => setBusy(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const uploadReference = async (file: File) => {
-    setUploading(true);
+  const uploadDocx = async (file: File) => {
+    setUploadingDocx(true);
     setError("");
+    setMessage("");
+    setDocxAnalysis(null);
     try {
+      if (!/\.docx$/i.test(file.name)) {
+        throw new Error("Only .docx Word files are supported for the Word template");
+      }
       const form = new FormData();
       form.append("file", file);
       form.append("type", "payslip-template");
       const res = await fetch("/api/upload", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Upload failed");
-      setReference({ url: data.url, name: file.name, type: file.type });
-      setMessage("Reference uploaded. Add placeholders below to make it mergeable.");
+      const next = {
+        url: data.url as string,
+        name: file.name,
+        type:
+          file.type ||
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      };
+      setDocx(next);
+      setMessage("Word template uploaded. Review placeholders, then Save Word.");
+      await inspectDocx(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
-      setUploading(false);
+      setUploadingDocx(false);
     }
   };
 
-  const save = async () => {
-    setSaving(true);
+  const uploadPdf = async (file: File) => {
+    setUploadingPdf(true);
+    setError("");
+    setMessage("");
+    setPdfAnalysis(null);
+    try {
+      if (!/\.pdf$/i.test(file.name)) {
+        throw new Error("Only fillable .pdf files are supported here");
+      }
+      const form = new FormData();
+      form.append("file", file);
+      form.append("type", "payslip-template");
+      const res = await fetch("/api/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      const next = {
+        url: data.url as string,
+        name: file.name,
+        type: file.type || "application/pdf",
+      };
+      setPdf(next);
+      setMessage("Fillable PDF uploaded. Field names were scanned — then Save PDF.");
+      await inspectPdf(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const saveDocx = async () => {
+    if (!docx) {
+      setError("Upload a .docx salary slip template first");
+      return;
+    }
+    setSavingDocx(true);
     setError("");
     try {
-      JSON.stringify(parsedMappings);
-      const payload = { name, content, fieldMappings, isActive: true, ...(reference ? { referenceUrl: reference.url, referenceName: reference.name, referenceType: reference.type } : {}) };
+      const payload = {
+        name,
+        content: "DOCX_TEMPLATE",
+        isActive: true,
+        referenceUrl: docx.url,
+        referenceName: docx.name,
+        referenceType: docx.type,
+        fieldMappings: null,
+        // omit pdf → API keeps existing PDF in variables
+      };
       const res = await fetch("/api/payroll/templates", {
         method: template ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -89,34 +226,261 @@ export function PayslipTemplateSettings() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
       setTemplate(data.template);
-      setMessage("Payslip template saved and activated.");
+      setMessage("Word template saved. Existing fillable PDF (if any) was kept.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
     } finally {
-      setSaving(false);
+      setSavingDocx(false);
+    }
+  };
+
+  const savePdf = async () => {
+    if (!pdf) {
+      setError("Upload a fillable .pdf template first");
+      return;
+    }
+    setSavingPdf(true);
+    setError("");
+    try {
+      const payload = {
+        name,
+        isActive: true,
+        pdf: { url: pdf.url, name: pdf.name, type: pdf.type },
+        // omit referenceUrl → keep Word
+      };
+      const res = await fetch("/api/payroll/templates", {
+        method: template ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          template
+            ? { ...payload, id: template.id }
+            : { ...payload, content: "DOCX_TEMPLATE" }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Save failed");
+      setTemplate(data.template);
+      setMessage("Fillable PDF saved. Word template (if any) was kept unchanged.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setSavingPdf(false);
     }
   };
 
   if (busy) return <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-      <div>
-        <h2 className="flex items-center gap-2 font-semibold text-slate-800"><FileText className="h-4 w-4 text-blue-600" /> Company payslip template</h2>
-        <p className="mt-1 text-sm text-slate-500">Upload a visual reference, then create the mergeable layout with the placeholders below.</p>
-      </div>
-      {(error || message) && <p className={`rounded-lg border px-3 py-2 text-sm ${error ? "border-red-100 bg-red-50 text-red-700" : "border-emerald-100 bg-emerald-50 text-emerald-700"}`}>{error || message}</p>}
-      <label className="block text-xs font-medium text-slate-600">Template name<input className="form-input mt-1 w-full text-sm" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <div className="flex flex-wrap items-center gap-3">
-        <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadReference(file); e.target.value = ""; }} />
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Upload className="h-4 w-4" />{uploading ? "Uploading..." : "Upload reference PDF / page"}</button>
-        {reference && <a href={reference.url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-700 hover:underline">{reference.name}</a>}
-      </div>
-      {reference?.type === "application/pdf" && <PayslipPdfMapper url={reference.url} value={parsedMappings} onChange={(next) => setFieldMappings(JSON.stringify(next, null, 2))} />}
-      <label className="block text-xs font-medium text-slate-600">Mergeable layout<textarea className="form-input mt-1 min-h-72 w-full font-mono text-xs leading-5" value={content} onChange={(e) => setContent(e.target.value)} /></label>
-      {!reference && <p className="text-xs text-slate-500">Upload a PDF first, then drag boxes over the values that should change.</p>}
-      <p className="text-xs text-slate-500">Available fields: {PAYSLIP_TEMPLATE_VARIABLES.map((field) => `{{${field}}}`).join(", ")}</p>
-      <button type="button" onClick={() => void save()} disabled={saving || !name.trim() || !content.trim()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-on-primary)] disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save and activate</button>
-    </section>
+    <div className="space-y-4">
+      {(error || message) && (
+        <p
+          className={`rounded-lg border px-3 py-2 text-sm ${
+            error ? "border-red-100 bg-red-50 text-red-700" : "border-emerald-100 bg-emerald-50 text-emerald-700"
+          }`}
+        >
+          {error || message}
+        </p>
+      )}
+
+      <label className="block text-xs font-medium text-slate-600 rounded-2xl border border-slate-200 bg-white p-5">
+        Template name
+        <input className="form-input mt-1 w-full text-sm" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+
+      {/* Word — unchanged flow */}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold text-slate-800">
+            <FileText className="h-4 w-4 text-blue-600" /> Company payslip template (Word)
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Existing correct flow. Upload <strong>.docx</strong> with {"{{placeholders}}"}. Header/footer stay as-is.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={docxRef}
+            type="file"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void uploadDocx(file);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => docxRef.current?.click()}
+            disabled={uploadingDocx}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-4 w-4" />
+            {uploadingDocx ? "Uploading…" : "Upload company .docx"}
+          </button>
+          {docx && (
+            <a href={docx.url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-700 hover:underline">
+              {docx.name}
+            </a>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Word placeholders</p>
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {PAYSLIP_TEMPLATE_VARIABLES.map((field) => (
+              <code key={field} className="rounded-md bg-white px-2 py-1 text-[11px] text-slate-700 ring-1 ring-slate-200">
+                {`{{${field}}}`}
+              </code>
+            ))}
+          </p>
+        </div>
+
+        {(inspectingDocx || docxAnalysis) && (
+          <AnalysisBlock
+            title={inspectingDocx ? "Scanning Word…" : "Word placeholder check"}
+            loading={inspectingDocx}
+            analysis={docxAnalysis}
+            emptyHint='No {{placeholders}} found in Word.'
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={() => void saveDocx()}
+          disabled={savingDocx || !name.trim() || !docx}
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--brand-on-primary)] disabled:opacity-50"
+        >
+          {savingDocx ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save Word template
+        </button>
+      </section>
+
+      {/* Fillable PDF — new, parallel */}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold text-slate-800">
+            <FileType className="h-4 w-4 text-rose-600" /> Fillable PDF template (optional)
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Does <strong>not</strong> change your Word template. Upload a PDF that already has{" "}
+            <strong>AcroForm text fields</strong> (Adobe/LibreOffice). Name fields{" "}
+            <code className="rounded bg-slate-100 px-1">employee_name</code>,{" "}
+            <code className="rounded bg-slate-100 px-1">basic_salary</code>, etc. Set field border to none so boxes
+            do not print. Logo/header/footer/colors stay; only field values update. Output is flattened PDF.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={pdfRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void uploadPdf(file);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => pdfRef.current?.click()}
+            disabled={uploadingPdf}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-4 w-4" />
+            {uploadingPdf ? "Uploading…" : "Upload fillable .pdf"}
+          </button>
+          {pdf && (
+            <a href={pdf.url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-700 hover:underline">
+              {pdf.name}
+            </a>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">PDF form field names (same keys)</p>
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {PAYSLIP_TEMPLATE_VARIABLES.map((field) => (
+              <code key={field} className="rounded-md bg-white px-2 py-1 text-[11px] text-slate-700 ring-1 ring-slate-200">
+                {field}
+              </code>
+            ))}
+          </p>
+        </div>
+
+        {(inspectingPdf || pdfAnalysis) && (
+          <AnalysisBlock
+            title={inspectingPdf ? "Scanning PDF fields…" : "PDF form field check"}
+            loading={inspectingPdf}
+            analysis={pdfAnalysis}
+            emptyHint="No fillable form fields found. Add text fields in Acrobat, then re-upload."
+            showRawFound
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={() => void savePdf()}
+          disabled={savingPdf || !name.trim() || !pdf}
+          className="inline-flex items-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {savingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save fillable PDF template
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function AnalysisBlock({
+  title,
+  loading,
+  analysis,
+  emptyHint,
+  showRawFound,
+}: {
+  title: string;
+  loading: boolean;
+  analysis: Analysis | null;
+  emptyHint: string;
+  showRawFound?: boolean;
+}) {
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 p-4">
+      <p className="text-sm font-semibold text-slate-800">{title}</p>
+      {loading ? (
+        <div className="flex items-center gap-2 text-sm text-slate-500">
+          <Loader2 className="h-4 w-4 animate-spin" /> Reading file…
+        </div>
+      ) : analysis ? (
+        <div className="space-y-2 text-sm">
+          <p className="flex items-start gap-2 text-emerald-700">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            Matched {analysis.known.length} known field
+            {analysis.known.length === 1 ? "" : "s"}
+            {analysis.known.length > 0 ? `: ${analysis.known.join(", ")}` : ""}
+          </p>
+          {showRawFound && analysis.found.length > 0 && (
+            <p className="text-xs text-slate-500">Raw field names: {analysis.found.join(", ")}</p>
+          )}
+          {analysis.missing.length > 0 && (
+            <p className="flex items-start gap-2 text-amber-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              Not in file (optional): {analysis.missing.join(", ")}
+            </p>
+          )}
+          {analysis.unknown.length > 0 && (
+            <p className="flex items-start gap-2 text-slate-600">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              Unknown (ignored): {analysis.unknown.join(", ")}
+            </p>
+          )}
+          {analysis.found.length === 0 && <p className="text-amber-700">{emptyHint}</p>}
+        </div>
+      ) : null}
+    </div>
   );
 }

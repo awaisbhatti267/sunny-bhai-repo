@@ -23,8 +23,7 @@ import {
 import { EmployeeAttendanceEss } from "@/components/attendance/EmployeeAttendanceEss";
 import { todayLocalKey, parseLocalDateKey } from "@/lib/dates";
 import { resolveCompanyTimezone } from "@/lib/timezone-display";
-import { syncTodayAttendanceLateStatuses } from "@/lib/attendance-late";
-import { repairAttendanceDatesToCheckInDay, dateKeyInTimezone } from "@/lib/attendance-session";
+import { dateKeyInTimezone } from "@/lib/attendance-session";
 
 function buildAttendanceQuery(
   base: Record<string, string | undefined>,
@@ -71,14 +70,7 @@ export async function AttendanceContent({
     : null;
   const selectedEmployeeId = params.employeeId && params.employeeId !== "all" ? params.employeeId : null;
 
-  // Fix multi-day rows stuck on wrong date + LATE/PRESENT vs payroll start
-  if (tenant?.companyId) {
-    const company = await getCompanyForTenant(tenant.companyId);
-    const tz = resolveCompanyTimezone(company?.timezone);
-    await repairAttendanceDatesToCheckInDay(tenant.companyId, tz);
-    await syncTodayAttendanceLateStatuses(tenant.companyId);
-  }
-
+  // Heavy repairs run in background after punches — not on every page load.
   if (isEmployeeRole(tenant?.role)) {
     const myId = await getMyEmployeeId();
     if (!myId || !tenant?.companyId) {

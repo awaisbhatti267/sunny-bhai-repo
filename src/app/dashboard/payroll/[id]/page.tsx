@@ -8,6 +8,8 @@ import { PayslipDownloadButton } from "@/components/payroll/PayslipDownloadButto
 import { MarkPaidButton } from "@/components/payroll/MarkPaidButton";
 import { requirePageTenant, viaEmployee } from "@/lib/tenant";
 import { hasAnyRole, PAYROLL_ROLES } from "@/lib/rbac";
+import { hasDocxPayslipTemplate, hasFillablePdfPayslipTemplate } from "@/lib/payslip-templates";
+import { CompanyPayslipDownloadButton } from "@/components/payroll/CompanyPayslipDownloadButton";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"];
@@ -28,6 +30,11 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
   });
   if (!record) notFound();
 
+  const companyTemplate = await db.payslipTemplate.findFirst({
+    where: { companyId: tenant.companyId, isActive: true },
+  });
+  const hasCompanyDocx = hasDocxPayslipTemplate(companyTemplate);
+  const hasCompanyPdf = hasFillablePdfPayslipTemplate(companyTemplate);
   const emp = record.employee;
   const gross = record.basicSalary + record.allowances + record.overtime;
   const totalDeductions = record.deductions + record.tax;
@@ -35,11 +42,11 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
   return (
     <div className="max-w-2xl space-y-4">
       {/* Toolbar */}
-      <div className="flex items-center gap-3 print:hidden">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
         <Link href="/dashboard/payroll" className="p-2 hover:bg-slate-100 rounded-lg">
           <ArrowLeft className="w-4 h-4 text-slate-500" />
         </Link>
-        <div className="flex-1">
+        <div className="flex-1 min-w-[10rem]">
           <h1 className="text-xl font-bold text-slate-800">Payslip</h1>
           <p className="text-sm text-slate-500">{emp.firstName} {emp.lastName} · {MONTHS[record.month - 1]} {record.year}</p>
         </div>
@@ -51,8 +58,25 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         <PayslipDownloadButton
           title={`Payslip-${emp.empCode}-${MONTHS[record.month - 1]}-${record.year}`}
         />
+        {hasCompanyDocx && <CompanyPayslipDownloadButton payrollId={record.id} />}
+        {hasCompanyPdf && (
+          <CompanyPayslipDownloadButton
+            payrollId={record.id}
+            format="pdf"
+            label="Company format (.pdf)"
+          />
+        )}
         <PrintButton title={`Payslip - ${emp.firstName} ${emp.lastName} - ${MONTHS[record.month - 1]} ${record.year}`} />
       </div>
+
+      {(hasCompanyDocx || hasCompanyPdf) && (
+        <div className="print:hidden rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          Company templates active
+          {hasCompanyDocx ? " · Word (.docx)" : ""}
+          {hasCompanyPdf ? " · Fillable PDF" : ""}.
+          EmpHCM slip below is the system copy.
+        </div>
+      )}
 
       {/* Payslip Document */}
       <div className="print-document bg-white border border-slate-200 rounded-2xl overflow-hidden print:border-0 print:rounded-none">

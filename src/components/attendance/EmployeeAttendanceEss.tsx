@@ -32,10 +32,6 @@ export async function EmployeeAttendanceEss({ employeeId, companyId }: Props) {
 
   const company = await getCompanyForTenant(companyId);
   const timeZone = resolveCompanyTimezone(company?.timezone);
-  const { repairAttendanceDatesToCheckInDay } = await import(
-    "@/lib/attendance-session"
-  );
-  await repairAttendanceDatesToCheckInDay(companyId, timeZone);
 
   const [todayRec, monthRecords, leaveAgg, pendingRegs] = await Promise.all([
     findTodayOrOpenAttendance(employeeId, timeZone),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Briefcase,
   Hash,
@@ -385,6 +386,18 @@ export function CommunityHub({
   if (mode === "channels") {
     return (
       <div className="space-y-3">
+        {canModerate && (
+          <Link
+            href="/dashboard/community/moderation"
+            className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 hover:bg-amber-100"
+          >
+            <span>
+              <span className="font-semibold">Message moderation</span>
+              <span className="text-amber-800/80"> — view & delete any employee DM</span>
+            </span>
+            <span className="font-semibold text-amber-800">Open →</span>
+          </Link>
+        )}
         <ModeTabs mode={mode} setMode={setMode} tabs={tabs} />
         <CommunityWorkspace
           initialChannels={initialChannels}
@@ -399,6 +412,18 @@ export function CommunityHub({
 
   return (
     <div className="space-y-3">
+      {canModerate && (
+        <Link
+          href="/dashboard/community/moderation"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 hover:bg-amber-100"
+        >
+          <span>
+            <span className="font-semibold">Message moderation</span>
+            <span className="text-amber-800/80"> — view & delete any employee DM</span>
+          </span>
+          <span className="font-semibold text-amber-800">Open →</span>
+        </Link>
+      )}
       <ModeTabs mode={mode} setMode={setMode} tabs={tabs} />
 
       <div className="flex h-[calc(100vh-10rem)] min-h-[480px] rounded-2xl border border-slate-200/80 bg-[#f4f6f8] overflow-hidden shadow-sm">

@@ -179,6 +179,24 @@ export async function PUT(
       });
     }
 
+    // Payroll UI reads PayrollRecord snapshots. Reconcile any open row that
+    // still has an old basicSalary (even if Employee was already updated earlier).
+    if (basicSalary !== undefined) {
+      const { syncOpenPayrollForEmployee } = await import(
+        "@/lib/payroll-engine/sync-open-payroll"
+      );
+      const synced = await syncOpenPayrollForEmployee({
+        employeeId: id,
+        companyId: tenant.companyId,
+        basicSalary: employee.basicSalary,
+      });
+      if (synced > 0) {
+        const { revalidateModule } = await import("@/lib/revalidate");
+        revalidateModule("payroll");
+        revalidateModule("employees");
+      }
+    }
+
     return Response.json({ success: true, employee });
   } catch (err) {
     return serverError("employees/[id]", err, "Failed to update employee");

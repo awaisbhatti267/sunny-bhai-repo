@@ -52,3 +52,77 @@ export function payslipMergeVars(input: {
 export function mergePayslipTemplate(content: string, vars: Record<string, string>) {
   return content.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key: string) => vars[key] ?? "");
 }
+
+/** Marker stored in PayslipTemplate.content when the real layout is a Word .docx file. */
+export const DOCX_TEMPLATE_CONTENT_MARKER = "DOCX_TEMPLATE";
+
+/** Optional fillable PDF stored in PayslipTemplate.variables (JSON) — does not replace Word. */
+export type PayslipPdfTemplateMeta = {
+  url: string;
+  name: string;
+  type: string;
+};
+
+export type PayslipTemplateVariablesJson = {
+  pdf?: PayslipPdfTemplateMeta;
+};
+
+export function parsePayslipTemplateVariables(
+  raw: string | null | undefined
+): PayslipTemplateVariablesJson {
+  if (!raw?.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw) as PayslipTemplateVariablesJson;
+    if (!parsed || typeof parsed !== "object") return {};
+    if (parsed.pdf?.url && typeof parsed.pdf.url === "string") {
+      return {
+        pdf: {
+          url: parsed.pdf.url,
+          name: parsed.pdf.name || "payslip.pdf",
+          type: parsed.pdf.type || "application/pdf",
+        },
+      };
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+export function serializePayslipTemplateVariables(
+  meta: PayslipTemplateVariablesJson
+): string | null {
+  if (!meta.pdf?.url) return null;
+  return JSON.stringify({
+    pdf: {
+      url: meta.pdf.url,
+      name: meta.pdf.name || "payslip.pdf",
+      type: meta.pdf.type || "application/pdf",
+    },
+  });
+}
+
+export function getPayslipPdfMeta(template: {
+  variables?: string | null;
+} | null | undefined): PayslipPdfTemplateMeta | null {
+  return parsePayslipTemplateVariables(template?.variables).pdf ?? null;
+}
+
+export function hasFillablePdfPayslipTemplate(template: {
+  variables?: string | null;
+} | null | undefined): boolean {
+  return !!getPayslipPdfMeta(template)?.url;
+}
+
+export function hasDocxPayslipTemplate(template: {
+  content?: string | null;
+  referenceUrl?: string | null;
+  referenceName?: string | null;
+  referenceType?: string | null;
+} | null | undefined): boolean {
+  if (!template?.referenceUrl) return false;
+  const name = (template.referenceName || template.referenceUrl || "").toLowerCase();
+  const type = (template.referenceType || "").toLowerCase();
+  if (type.includes("wordprocessingml") || /\.docx($|\?)/i.test(name)) return true;
+  return template.content === DOCX_TEMPLATE_CONTENT_MARKER;
+}
