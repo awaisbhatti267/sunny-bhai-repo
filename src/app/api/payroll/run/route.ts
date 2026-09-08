@@ -38,7 +38,36 @@ export async function POST(req: Request) {
         defaultAllowances,
       });
 
-      if (!result) continue;
+      if (!result) {
+        // Still snapshot live salary so payroll never shows Rs 0 after salary was set
+        await db.payrollRecord.upsert({
+          where: {
+            employeeId_month_year: {
+              employeeId: emp.id,
+              month,
+              year,
+            },
+          },
+          create: {
+            employeeId: emp.id,
+            companyId: tenant.companyId,
+            month,
+            year,
+            basicSalary: emp.basicSalary,
+            allowances: defaultAllowances ?? 0,
+            overtime: 0,
+            deductions: 0,
+            tax: 0,
+            netPay: 0,
+            status: "DRAFT",
+            processedAt: null,
+          },
+          update: {
+            basicSalary: emp.basicSalary,
+          },
+        });
+        continue;
+      }
 
       await db.payrollRecord.upsert({
         where: {

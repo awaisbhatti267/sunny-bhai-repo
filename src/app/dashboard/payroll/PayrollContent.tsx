@@ -51,26 +51,27 @@ export async function PayrollContent({
       firstName: true,
       lastName: true,
       empCode: true,
+      basicSalary: true,
     },
     take: 50,
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
-  const selectedEmployee =
-    selectedEmployeeId
-      ? (await db.employee.findFirst({
-          where: {
-            id: selectedEmployeeId,
-            ...employeeTenantWhere(tenant?.companyId ?? null),
-          },
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            empCode: true,
-            department: { select: { name: true } },
-          },
-        })) ?? employeeOptions.find((emp) => emp.id === selectedEmployeeId) ?? null
-      : null;
+  const selectedEmployee = selectedEmployeeId
+    ? await db.employee.findFirst({
+        where: {
+          id: selectedEmployeeId,
+          ...employeeTenantWhere(tenant?.companyId ?? null),
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          empCode: true,
+          basicSalary: true,
+          department: { select: { name: true } },
+        },
+      })
+    : null;
   const where = {
     month,
     year,
@@ -108,6 +109,7 @@ export async function PayrollContent({
             firstName: true,
             lastName: true,
             empCode: true,
+            basicSalary: true,
             department: { select: { name: true } },
           },
         },
@@ -205,7 +207,9 @@ export async function PayrollContent({
           stats={
             payrollRecords.length > 0
               ? {
-                  basicSalary: payrollRecords[0].basicSalary,
+                  basicSalary:
+                    payrollRecords[0].basicSalary ||
+                    payrollRecords[0].employee.basicSalary,
                   allowances: payrollRecords[0].allowances,
                   overtime: payrollRecords[0].overtime,
                   deductions: payrollRecords[0].deductions,
@@ -214,7 +218,7 @@ export async function PayrollContent({
                   status: payrollRecords[0].status,
                 }
               : {
-                  basicSalary: 0,
+                  basicSalary: selectedEmployee?.basicSalary ?? 0,
                   allowances: 0,
                   overtime: 0,
                   deductions: 0,
@@ -377,7 +381,9 @@ export async function PayrollContent({
                   </span>
                 </td>
                 <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                  {formatCurrency(r.basicSalary)}
+                  {formatCurrency(
+                    r.basicSalary || r.employee.basicSalary
+                  )}
                 </td>
                 <td className="px-4 py-3 text-green-600 whitespace-nowrap">
                   +{formatCurrency(r.allowances)}
