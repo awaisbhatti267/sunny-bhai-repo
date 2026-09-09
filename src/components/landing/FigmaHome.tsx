@@ -241,6 +241,7 @@ export default function FigmaHome({ session }: { session: unknown }) {
   const [tab, setTab] = useState<(typeof PREVIEW_TABS)[number]>("Attendance");
   const [openFaq, setOpenFaq] = useState(0);
   const [demoStatus, setDemoStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [subscribed, setSubscribed] = useState(false);
 
   const onDemo = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -463,8 +464,8 @@ export default function FigmaHome({ session }: { session: unknown }) {
         <section className="mx-auto max-w-[1440px] px-6 py-10 lg:px-[50px]">
           <SectionEyebrow>Product preview</SectionEyebrow>
           <SectionTitle>See EmpHCM modules in action</SectionTitle>
-          <p className="mx-auto mt-3 max-w-[640px] text-center font-[family-name:var(--font-inter)] text-base text-[#696969]">
-            Real screens from the platform — attendance, payroll, project management, and dashboard.
+          <p className="mx-auto mt-3 max-w-[640px] text-center font-[family-name:var(--font-inter)] text-base capitalize text-[#696969]">
+            Real Screens From The Platform — Attendance, Payroll, Project Management, And Dashboard.
           </p>
           <div className="mx-auto mt-10 grid max-w-[1160px] gap-5 sm:grid-cols-3">
             {FEATURE_CARDS.map((c) => (
@@ -820,31 +821,58 @@ export default function FigmaHome({ session }: { session: unknown }) {
 
       {/* Footer */}
       <footer
-        className="border-t border-[#E9E9E9] pt-16"
+        className="border-t border-[#FFE9EB] pt-16"
         style={{
           background:
             "linear-gradient(180deg, rgba(255,185,0,0.06) 0%, rgba(209,0,86,0.06) 100%)",
         }}
       >
-        <div className="mx-auto grid max-w-[1440px] gap-10 px-6 pb-12 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1.2fr_1fr] lg:px-[50px]">
+        <div className="mx-auto grid max-w-[1440px] gap-10 px-6 pb-12 sm:grid-cols-2 lg:grid-cols-[1.15fr_0.9fr_1.15fr_0.9fr_1.15fr] lg:px-[50px]">
           <div>
             <BrandMark />
-            <p className="mt-3 max-w-[245px] font-[family-name:var(--font-inter)] text-base leading-[22px] text-[#636363]">
-              The modern platform for workforce, attendance, and project operations.
+            <p
+              className="mt-3 max-w-[245px] text-[18px] leading-[22px] text-[#808080]"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              The Modern Platform For Workforce, Attendance, And Project Operations.
             </p>
           </div>
           <div>
-            <p className="font-[family-name:var(--font-inter)] text-base text-[#161616]">Product</p>
-            <ul className="mt-4 space-y-3 font-[family-name:var(--font-inter)] text-[15px] text-[#737373]">
-              <li><Link href="/#platform">Features</Link></li>
-              <li><Link href="/pricing">Pricing</Link></li>
-              <li><Link href="/#demo">Book a Demo</Link></li>
-              <li><Link href="/#faqs">FAQs</Link></li>
+            <p
+              className="text-[18px] leading-[22px] text-black"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              Product
+            </p>
+            <ul
+              className="mt-4 space-y-2 text-base leading-[19px] text-[#7C7C7C]"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              <li>
+                <Link href="/#platform">Features</Link>
+              </li>
+              <li>
+                <Link href="/pricing">Pricing</Link>
+              </li>
+              <li>
+                <Link href="/#demo">Book A Demo</Link>
+              </li>
+              <li>
+                <Link href="/#faqs">FAQs</Link>
+              </li>
             </ul>
           </div>
           <div>
-            <p className="font-[family-name:var(--font-inter)] text-base text-[#161616]">Platform</p>
-            <ul className="mt-4 space-y-3 font-[family-name:var(--font-inter)] text-[15px] text-[#737373]">
+            <p
+              className="text-[18px] leading-[22px] text-black"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              Platform
+            </p>
+            <ul
+              className="mt-4 space-y-2 text-base leading-[19px] text-[#7C7C7C]"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
               <li>Attendence</li>
               <li>Payroll</li>
               <li>Documents</li>
@@ -854,18 +882,78 @@ export default function FigmaHome({ session }: { session: unknown }) {
             </ul>
           </div>
           <div>
-            <p className="font-[family-name:var(--font-inter)] text-base text-[#161616]">Company</p>
-            <ul className="mt-4 space-y-3 font-[family-name:var(--font-inter)] text-[15px] text-[#737373]">
-              <li><Link href="/about">About</Link></li>
-              <li><Link href="/blog">Blog</Link></li>
-              <li><Link href="/terms">Terms</Link></li>
-              <li><Link href="/contact">Contact</Link></li>
-              <li><Link href="/privacy">Privacy Policy</Link></li>
+            <p
+              className="text-[18px] leading-[22px] text-black"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              Company
+            </p>
+            <ul
+              className="mt-4 space-y-2 text-base leading-[19px] text-[#7C7C7C]"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              <li>
+                <Link href="/about">About</Link>
+              </li>
+              <li>
+                <Link href="/blog">Blog</Link>
+              </li>
+              <li>
+                <Link href="/terms">Terms</Link>
+              </li>
+              <li>
+                <Link href="/contact">Contact</Link>
+              </li>
+              <li>
+                <Link href="/privacy">Privacy Policy</Link>
+              </li>
             </ul>
           </div>
+          <div>
+            <p
+              className="text-[18px] leading-[22px] text-black"
+              style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+            >
+              Newsletter
+            </p>
+            {subscribed ? (
+              <p
+                className="mt-5 text-sm text-[#7C7C7C]"
+                style={{ fontFamily: "var(--font-nunito), 'Nunito Sans', sans-serif" }}
+              >
+                Thanks For Subscribing.
+              </p>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSubscribed(true);
+                }}
+                className="mt-5 flex h-[45px] w-full max-w-[258px] items-center gap-2 rounded border border-[#FFF1F7] bg-white px-[13px]"
+              >
+                <input
+                  type="email"
+                  required
+                  placeholder="Enter Your Email"
+                  className="min-w-0 flex-1 bg-transparent text-sm leading-[19px] text-[#161616] outline-none placeholder:text-[#B8B8B8]"
+                  style={{ fontFamily: "var(--font-nunito), 'Nunito Sans', sans-serif" }}
+                />
+                <button
+                  type="submit"
+                  className="h-[30px] shrink-0 rounded bg-[#FFB900] px-3.5 text-[12px] leading-4 text-black"
+                  style={{ fontFamily: "var(--font-nunito), 'Nunito Sans', sans-serif" }}
+                >
+                  Subscribe
+                </button>
+              </form>
+            )}
+          </div>
         </div>
-        <div className="border-t border-[#E9E9E9] py-6 text-center font-[family-name:var(--font-inter)] text-[15px] text-[#848484]">
-          © 2026 EmpHCM. All rights reserved.
+        <div
+          className="border-t border-[#FFE9EB] py-6 text-center text-base leading-[19px] text-[#7C7C7C]"
+          style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+        >
+          © 2026 EmpHCM. All Rights Reserved.
         </div>
       </footer>
     </div>

@@ -48,3 +48,6 @@ prisma/*.db-journal
 
 # local production safety backups
 supabase-pre-rls-*.dump
+
+.vercel
+.env*

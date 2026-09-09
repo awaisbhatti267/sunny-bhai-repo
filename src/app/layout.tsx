@@ -13,6 +13,7 @@ const nunito = Nunito_Sans({
   variable: "--font-nunito",
   display: "swap",
   weight: ["400", "500", "600", "700"],
+  fallback: ["Nunito Sans", "Arial", "sans-serif"],
 });
 
 export const metadata: Metadata = {
