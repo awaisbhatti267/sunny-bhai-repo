@@ -130,9 +130,12 @@ export async function ensurePayrollDefaults(companyId: string) {
 
 export async function loadEmployeePayrollContext(
   employeeId: string,
-  companyId: string
+  companyId: string,
+  opts?: { ensureDefaults?: boolean }
 ) {
-  await ensurePayrollDefaults(companyId);
+  if (opts?.ensureDefaults !== false) {
+    await ensurePayrollDefaults(companyId);
+  }
 
   // Match by user.companyId too — denormalized Employee.companyId can be null on older rows
   const employee = await db.employee.findFirst({

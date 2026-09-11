@@ -5,19 +5,96 @@ import { RefreshCw, TrendingUp, Clock, AlertCircle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import type { LiveEarningsResult } from "@/lib/payroll-engine/types";
 
+const EARNINGS_CACHE_KEY = "emphcm.live-earnings.v1";
+
+function readCachedEarnings(): LiveEarningsResult | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(EARNINGS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      month?: number;
+      year?: number;
+      earnings?: LiveEarningsResult;
+    };
+    const now = new Date();
+    if (
+      parsed.month !== now.getMonth() + 1 ||
+      parsed.year !== now.getFullYear() ||
+      !parsed.earnings
+    ) {
+      return null;
+    }
+    return parsed.earnings;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedEarnings(earnings: LiveEarningsResult) {
+  try {
+    sessionStorage.setItem(
+      EARNINGS_CACHE_KEY,
+      JSON.stringify({
+        month: earnings.month,
+        year: earnings.year,
+        earnings,
+      })
+    );
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function EarningsSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Loading earnings">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-[var(--brand-primary)]" />
+            My Earnings
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">Live estimate — loading…</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white"
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-20 animate-pulse rounded-xl border border-slate-200 bg-white"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LiveEarningsPanel() {
   const [data, setData] = useState<LiveEarningsResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/earnings/live", { cache: "no-store" });
+      if (res.status === 401) {
+        return;
+      }
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to load");
       setData(json.earnings);
+      writeCachedEarnings(json.earnings);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load");
     } finally {
@@ -26,18 +103,21 @@ export function LiveEarningsPanel() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const cached = readCachedEarnings();
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    }
+    void load(Boolean(cached));
     const t = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      void load();
+      void load(true);
     }, 90_000);
     return () => window.clearInterval(t);
   }, [load]);
 
   if (loading && !data) {
-    return (
-      <div className="animate-pulse bg-white border border-slate-200 rounded-2xl p-8 h-64" />
-    );
+    return <EarningsSkeleton />;
   }
 
   if (error && !data) {
@@ -48,7 +128,7 @@ export function LiveEarningsPanel() {
     );
   }
 
-  if (!data) return null;
+  if (!data) return <EarningsSkeleton />;
 
   return (
     <div className="space-y-5">
@@ -64,7 +144,7 @@ export function LiveEarningsPanel() {
         </div>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => void load(false)}
           disabled={loading}
           className="inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"
         >

@@ -8,6 +8,8 @@ import {
 import { viaEmployee } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { payrollStatusSchema } from "@/lib/validators";
+import { markProcessedPayrollPaid } from "@/lib/payroll-actions";
+import { revalidateModule } from "@/lib/revalidate";
 
 export async function PATCH(
   req: Request,
@@ -18,6 +20,7 @@ export async function PATCH(
 
   const roleErr = await requireRoles(tenant, [...PAYROLL_ROLES]);
   if (roleErr) return roleErr;
+  if (!tenant.companyId) return apiError("No company", 400, "VALIDATION");
 
   const { id } = await params;
   try {
@@ -26,6 +29,7 @@ export async function PATCH(
 
     const existing = await db.payrollRecord.findFirst({
       where: { id, ...viaEmployee(tenant.companyId) },
+      select: { id: true, status: true, month: true, year: true, employeeId: true },
     });
     if (!existing) return apiError("Payroll record not found", 404, "NOT_FOUND");
     if (existing.status !== "PROCESSED") {
@@ -36,13 +40,20 @@ export async function PATCH(
       );
     }
 
-    const record = await db.payrollRecord.update({
-      where: { id },
-      data: { status: "PAID", paidAt: new Date() },
+    const result = await markProcessedPayrollPaid({
+      companyId: tenant.companyId,
+      month: existing.month,
+      year: existing.year,
+      employeeId: existing.employeeId,
     });
+    if (!result.ok) return apiError(result.message, 422, "VALIDATION");
 
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("payroll", [`/dashboard/payroll/${id}`]);
+    revalidateModule("payroll", [
+      `/dashboard/payroll/${id}`,
+      `/dashboard/my-payslips/${id}`,
+    ]);
+
+    const record = await db.payrollRecord.findFirst({ where: { id } });
     return Response.json({ success: true, record });
   } catch (err) {
     return serverError("payroll/[id]", err, "Failed to update payroll");

@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
-import { HR_ROLES, requireRoles, requireTenant } from "@/lib/api-auth";
+import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
 import { companyTenantWhere } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { leaveTypeCreateSchema } from "@/lib/validators";
+import { createCompanyLeaveType } from "@/lib/org-setup-actions";
 
 export async function GET() {
   const { tenant, error } = await requireTenant();
@@ -34,17 +35,21 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.error;
     const { name, description, daysAllowed, isPaid } = parsed.data;
 
-    const lt = await db.leaveType.create({
-      data: {
-        name,
-        code: name.toUpperCase().replace(/\s+/g, "_").slice(0, 6),
-        description: description || null,
-        allowedDays: daysAllowed || 15,
-        isPaid: isPaid ?? true,
-        companyId: tenant.companyId,
-      },
+    const result = await createCompanyLeaveType({
+      companyId: tenant.companyId,
+      name,
+      description: description || null,
+      daysAllowed,
+      isPaid: isPaid ?? true,
     });
-    return Response.json({ success: true, lt });
+    if (!result.ok) {
+      return apiError(
+        result.message,
+        400,
+        result.message.includes("already exists") ? "CONFLICT" : "VALIDATION"
+      );
+    }
+    return Response.json({ success: true, lt: result.lt });
   } catch (err) {
     return serverError("settings/leave-types", err, "Failed to create leave type");
   }

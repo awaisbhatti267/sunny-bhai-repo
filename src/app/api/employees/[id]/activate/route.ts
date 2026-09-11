@@ -1,13 +1,11 @@
-import { db } from "@/lib/db";
 import {
   HR_ROLES,
   apiError,
   requireRoles,
   requireTenant,
 } from "@/lib/api-auth";
-import { assertEmployeeInTenant, employeeTenantWhere } from "@/lib/tenant";
+import { activateCompanyEmployee } from "@/lib/employee-actions";
 import { serverError } from "@/lib/validate";
-import { revalidateModule } from "@/lib/revalidate";
 
 /** HR / Admin: re-activate a deactivated (or terminated) employee login. */
 export async function POST(
@@ -21,39 +19,22 @@ export async function POST(
   if (roleErr) return roleErr;
 
   const { id } = await params;
-  if (!(await assertEmployeeInTenant(id, tenant.companyId))) {
-    return apiError("Employee not found", 404, "NOT_FOUND");
+  if (!tenant.companyId) {
+    return apiError("No company on this account", 403, "FORBIDDEN");
   }
 
   try {
-    const emp = await db.employee.findFirst({
-      where: { id, ...employeeTenantWhere(tenant.companyId) },
-      select: { id: true, userId: true, status: true, email: true },
+    const saved = await activateCompanyEmployee({
+      companyId: tenant.companyId,
+      employeeId: id,
     });
-    if (!emp) return apiError("Employee not found", 404, "NOT_FOUND");
-
-    if (emp.status === "ACTIVE") {
-      return apiError("Employee is already active", 400, "VALIDATION");
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
     }
-
-    await db.employee.update({
-      where: { id },
-      data: { status: "ACTIVE" },
-    });
-    await db.user.update({
-      where: { id: emp.userId },
-      data: { isActive: true },
-    });
-
-    revalidateModule("employees", [
-      "/dashboard/employees",
-      `/dashboard/employees/${id}`,
-    ]);
-
     return Response.json({
       success: true,
-      status: "ACTIVE",
-      email: emp.email,
+      status: saved.status,
+      email: saved.email,
     });
   } catch (err) {
     return serverError(

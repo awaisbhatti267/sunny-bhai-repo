@@ -1,13 +1,9 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
-import {
-  REGULARIZATION_REASONS,
-  attachmentsToJson,
-} from "@/lib/attendance-regularization";
-import { dayStart } from "@/lib/physical-attendance";
+import { REGULARIZATION_REASONS } from "@/lib/attendance-regularization";
+import { submitRegularization } from "@/lib/ess-actions";
 import { parseBody, serverError } from "@/lib/validate";
-import { revalidateModule } from "@/lib/revalidate";
 
 const reasonValues = REGULARIZATION_REASONS.map((r) => r.value) as [
   string,
@@ -98,73 +94,23 @@ export async function POST(req: Request) {
     });
     if (!me) return apiError("No employee profile linked", 400);
 
-    const day = dayStart(new Date(parsed.data.date));
-    if (Number.isNaN(day.getTime())) {
-      return apiError("Invalid date", 400, "VALIDATION");
-    }
-
-    const maxPast = new Date();
-    maxPast.setDate(maxPast.getDate() - 14);
-    maxPast.setHours(0, 0, 0, 0);
-    if (day < maxPast) {
-      return apiError("Can only request for the last 14 days", 400, "VALIDATION");
-    }
-
-    const {
-      requestedCheckIn,
-      requestedCheckOut,
-      creditHours,
-      reasonText,
-      reasonType,
-      applyTo,
-      attachmentUrls,
-    } = parsed.data;
-
-    if (!requestedCheckIn && !requestedCheckOut && !creditHours) {
-      return apiError(
-        "Provide check-in/out times and/or credit hours",
-        400,
-        "VALIDATION"
-      );
-    }
-
-    const pending = await db.attendanceRegularizationRequest.findFirst({
-      where: {
-        employeeId: me.id,
-        date: day,
-        status: "PENDING",
-      },
+    const saved = await submitRegularization({
+      companyId: tenant.companyId,
+      employeeId: me.id,
+      date: parsed.data.date,
+      reasonType: parsed.data.reasonType,
+      reasonText: parsed.data.reasonText,
+      requestedCheckIn: parsed.data.requestedCheckIn,
+      requestedCheckOut: parsed.data.requestedCheckOut,
+      creditHours: parsed.data.creditHours,
+      applyTo: parsed.data.applyTo,
+      attachmentUrls: parsed.data.attachmentUrls,
     });
-    if (pending) {
-      return apiError(
-        "You already have a pending request for this date",
-        409,
-        "CONFLICT"
-      );
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
     }
 
-    const created = await db.attendanceRegularizationRequest.create({
-      data: {
-        companyId: tenant.companyId,
-        employeeId: me.id,
-        date: day,
-        reasonType,
-        reasonText: reasonText.trim(),
-        requestedCheckIn: requestedCheckIn || null,
-        requestedCheckOut: requestedCheckOut || null,
-        creditHours: creditHours ?? null,
-        applyTo: applyTo ?? "WEB",
-        attachmentUrls: attachmentsToJson(attachmentUrls ?? []),
-        status: "PENDING",
-      },
-    });
-
-    revalidateModule("attendance", [
-      "/dashboard/attendance",
-      "/dashboard/attendance/regularization",
-    ]);
-
-    return Response.json({ success: true, request: created });
+    return Response.json({ success: true, request: saved.data });
   } catch (err) {
     return serverError("regularization-create", err, "Failed to submit request");
   }

@@ -32,6 +32,8 @@
     "seed": "npx ts-node --project tsconfig.seed.json prisma/seed.ts"
   },
   "dependencies": {
+    "@langchain/core": "^1.2.10",
+    "@langchain/langgraph": "^1.4.14",
     "@prisma/client": "^5.22.0",
     "@supabase/supabase-js": "^2.112.2",
     "@types/bcryptjs": "^3.0.0",
@@ -44,6 +46,7 @@
     "next": "16.2.9",
     "next-auth": "^5.0.0-beta.31",
     "nodemailer": "^7.0.13",
+    "openai": "^7.13.0",
     "pdf-lib": "^1.17.1",
     "pizzip": "^3.2.0",
     "prisma": "^5.22.0",

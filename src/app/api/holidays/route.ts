@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
-import { HR_ROLES, requireRoles, requireTenant } from "@/lib/api-auth";
+import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
 import { companyTenantWhere } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { holidayCreateSchema } from "@/lib/validators";
+import { createCompanyHoliday } from "@/lib/org-setup-actions";
 
 export async function GET() {
   const { tenant, error } = await requireTenant();
@@ -31,15 +32,20 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.error;
     const { name, date, isRecurring } = parsed.data;
 
-    const holiday = await db.holiday.create({
-      data: {
-        companyId: tenant.companyId,
-        name,
-        date: new Date(date),
-        isRecurring: !!isRecurring,
-      },
+    const result = await createCompanyHoliday({
+      companyId: tenant.companyId,
+      name,
+      date,
+      isRecurring: !!isRecurring,
     });
-    return Response.json({ success: true, holiday });
+    if (!result.ok) {
+      return apiError(
+        result.message,
+        400,
+        result.message.includes("Already") ? "CONFLICT" : "VALIDATION"
+      );
+    }
+    return Response.json({ success: true, holiday: result.holiday });
   } catch (err) {
     return serverError(
       "holidays",

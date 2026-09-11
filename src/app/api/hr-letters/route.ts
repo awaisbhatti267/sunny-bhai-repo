@@ -1,6 +1,5 @@
-import { db } from "@/lib/db";
 import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
-import { assertEmployeeInTenant } from "@/lib/tenant";
+import { persistHrLetter } from "@/lib/hr-letter-actions";
 import { parseBody, serverError } from "@/lib/validate";
 import { hrLetterCreateSchema } from "@/lib/validators";
 
@@ -16,23 +15,20 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.error;
     const { employeeId, type, subject, content, expiryDate } = parsed.data;
 
-    if (!(await assertEmployeeInTenant(employeeId, tenant.companyId))) {
-      return apiError("Employee not found in your company", 403, "FORBIDDEN");
+    const saved = await persistHrLetter({
+      companyId: tenant.companyId,
+      userId: tenant.userId,
+      employeeId,
+      type,
+      subject,
+      content,
+      expiryDate,
+    });
+    if (!saved.ok) {
+      return apiError(saved.message, 403, "FORBIDDEN");
     }
 
-    const letter = await db.hRLetter.create({
-      data: {
-        employeeId,
-        companyId: tenant.companyId,
-        type,
-        subject,
-        content,
-        expiryDate: expiryDate ? new Date(expiryDate) : null,
-        issuedById: tenant.userId,
-      },
-    });
-
-    return Response.json({ success: true, letter });
+    return Response.json({ success: true, letter: saved.letter });
   } catch (err) {
     return serverError("hr-letters", err, "Failed");
   }

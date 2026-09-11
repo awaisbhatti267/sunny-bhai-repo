@@ -19,6 +19,7 @@ function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/api/register") ||
     pathname.startsWith("/api/careers") ||
     pathname.startsWith("/api/leads") ||
+    pathname.startsWith("/api/chat/landing") ||
     pathname === "/api/health"
   );
 }
@@ -83,6 +84,12 @@ export default auth((req) => {
   return NextResponse.next();
 });
 
+/**
+ * Never run Auth.js middleware on `/api/auth/*`.
+ * The edge `auth()` wrapper rewrites AUTH_URL and clones `NextResponse.next()`,
+ * which makes Next.js 16 serve a 404 HTML page for `/api/auth/session`
+ * (SessionProvider then fails with Unexpected token '<').
+ */
 export const config = {
-  matcher: ["/dashboard/:path*", "/api/:path*"],
+  matcher: ["/dashboard/:path*", "/api/((?!auth(?:/|$)).*)"],
 };

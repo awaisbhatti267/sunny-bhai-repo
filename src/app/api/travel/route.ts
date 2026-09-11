@@ -1,4 +1,3 @@
-import { db } from "@/lib/db";
 import {
   HR_ROLES,
   apiError,
@@ -7,6 +6,7 @@ import {
   resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
+import { submitTravelRequest } from "@/lib/ess-actions";
 import { parseBody, serverError } from "@/lib/validate";
 import { travelCreateSchema } from "@/lib/validators";
 
@@ -43,30 +43,27 @@ export async function POST(req: Request) {
     const selfErr = await requireSelfOrRoles(tenant, employeeId, [...HR_ROLES]);
     if (selfErr) return selfErr;
 
-    const dep = new Date(leaveDate!);
-    const ret = returnDate ? new Date(returnDate) : null;
+    if (!leaveDate) {
+      return apiError("Departure date required", 400, "VALIDATION");
+    }
 
-    const travel = await db.travelRequest.create({
-      data: {
-        employeeId,
-        companyId: tenant.companyId,
-        destination,
-        purpose: purpose || "",
-        departureDate: dep,
-        departDate: dep,
-        returnDate: ret,
-        transport: transport || null,
-        accommodation: accommodation || null,
-        estimatedCost: estimatedCost != null ? Number(estimatedCost) : null,
-        notes: notes || null,
-        status: "PENDING",
-      },
+    const saved = await submitTravelRequest({
+      employeeId,
+      companyId: tenant.companyId,
+      destination,
+      purpose: purpose || "",
+      departureDate: String(leaveDate),
+      returnDate: returnDate ? String(returnDate) : null,
+      transport: transport || null,
+      accommodation: accommodation || null,
+      estimatedCost: estimatedCost != null ? Number(estimatedCost) : null,
+      notes: notes || null,
     });
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
+    }
 
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("travel", ["/dashboard"]);
-
-    return Response.json({ success: true, travel });
+    return Response.json({ success: true, travel: saved.data });
   } catch (err) {
     return serverError("travel", err, "Failed");
   }

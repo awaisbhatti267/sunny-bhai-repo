@@ -1,4 +1,3 @@
-import { db } from "@/lib/db";
 import {
   HR_ROLES,
   apiError,
@@ -7,6 +6,7 @@ import {
   resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
+import { submitExpenseClaim } from "@/lib/ess-actions";
 import { parseBody, serverError } from "@/lib/validate";
 import { expenseCreateSchema } from "@/lib/validators";
 
@@ -39,24 +39,22 @@ export async function POST(req: Request) {
     const selfErr = await requireSelfOrRoles(tenant, employeeId, [...HR_ROLES]);
     if (selfErr) return selfErr;
 
-    const claim = await db.expenseClaim.create({
-      data: {
-        employeeId,
-        companyId: tenant.companyId,
-        category: category || "OTHER",
-        title,
-        amount,
-        currency: currency || "PKR",
-        claimDate: expenseDate ? new Date(expenseDate) : new Date(),
-        description: description || null,
-        receiptUrl: receipt || null,
-        status: "PENDING",
-      },
+    const saved = await submitExpenseClaim({
+      employeeId,
+      companyId: tenant.companyId,
+      category: category || "OTHER",
+      title,
+      amount,
+      currency: currency || "PKR",
+      expenseDate: expenseDate || null,
+      description: description || null,
+      receipt: receipt || null,
     });
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("expense", ["/dashboard"]);
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
+    }
 
-    return Response.json({ success: true, claim });
+    return Response.json({ success: true, claim: saved.data });
   } catch (err) {
     return serverError("expense", err, "Failed");
   }

@@ -3,6 +3,7 @@ import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth"
 import { companyTenantWhere } from "@/lib/tenant";
 import { parseBody, serverError } from "@/lib/validate";
 import { departmentCreateSchema } from "@/lib/validators";
+import { createCompanyDepartment } from "@/lib/org-setup-actions";
 
 export async function GET() {
   const { tenant, error } = await requireTenant();
@@ -34,15 +35,20 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.error;
     const { name, code, description } = parsed.data;
 
-    const dept = await db.department.create({
-      data: {
-        name,
-        code,
-        description: description || null,
-        companyId: tenant.companyId,
-      },
+    const result = await createCompanyDepartment({
+      companyId: tenant.companyId,
+      name,
+      code,
+      description: description || null,
     });
-    return Response.json({ success: true, dept });
+    if (!result.ok) {
+      return apiError(
+        result.message,
+        400,
+        result.message.includes("already exists") ? "CONFLICT" : "VALIDATION"
+      );
+    }
+    return Response.json({ success: true, dept: result.dept });
   } catch (err: unknown) {
     const msg =
       err instanceof Error && err.message.includes("Unique")

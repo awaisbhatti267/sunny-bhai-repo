@@ -35,7 +35,9 @@ export async function computeLiveEarnings(
   companyId: string,
   asOf: Date = new Date()
 ): Promise<LiveEarningsResult | null> {
-  const ctx = await loadEmployeePayrollContext(employeeId, companyId);
+  const ctx = await loadEmployeePayrollContext(employeeId, companyId, {
+    ensureDefaults: false,
+  });
   if (!ctx) return null;
 
   const month = asOf.getMonth() + 1;
@@ -45,7 +47,50 @@ export async function computeLiveEarnings(
   const todayStart = new Date(asOf);
   todayStart.setHours(0, 0, 0, 0);
 
-  const holidays = await getHolidayDatesForMonth(companyId, month, year);
+  const [
+    holidays,
+    attendances,
+    approvedOt,
+    adjustments,
+    payrollRecord,
+    unpaidDays,
+  ] = await Promise.all([
+    getHolidayDatesForMonth(companyId, month, year),
+    db.attendance.findMany({
+      where: {
+        employeeId,
+        date: { gte: monthStart, lte: monthEnd },
+        checkIn: { not: null },
+      },
+      select: {
+        date: true,
+        checkIn: true,
+        checkOut: true,
+        workHours: true,
+        activeHours: true,
+      },
+      orderBy: { date: "asc" },
+    }),
+    db.overtimeRecord.findMany({
+      where: {
+        employeeId,
+        companyId,
+        status: "APPROVED",
+        date: { gte: monthStart, lte: monthEnd },
+      },
+      select: { otAmount: true, otMinutes: true, otRate: true, date: true },
+    }),
+    db.payrollAdjustment.findMany({
+      where: { employeeId, companyId, month, year },
+      select: { type: true, amount: true, isTaxable: true },
+    }),
+    db.payrollRecord.findUnique({
+      where: { employeeId_month_year: { employeeId, month, year } },
+      select: { status: true, netPay: true },
+    }),
+    unpaidLeaveDaysInMonthEnhanced(employeeId, month, year),
+  ]);
+
   const expectedMonthMinutes = expectedMonthPayableMinutes(
     month,
     year,
@@ -57,32 +102,6 @@ export async function computeLiveEarnings(
     expectedMonthMinutes
   );
   const expectedDaily = expectedDailyPayableMinutes(ctx.schedule);
-
-  const [attendances, approvedOt, adjustments, payrollRecord] =
-    await Promise.all([
-      db.attendance.findMany({
-        where: {
-          employeeId,
-          date: { gte: monthStart, lte: monthEnd },
-          checkIn: { not: null },
-        },
-        orderBy: { date: "asc" },
-      }),
-      db.overtimeRecord.findMany({
-        where: {
-          employeeId,
-          companyId,
-          status: "APPROVED",
-          date: { gte: monthStart, lte: monthEnd },
-        },
-      }),
-      db.payrollAdjustment.findMany({
-        where: { employeeId, companyId, month, year },
-      }),
-      db.payrollRecord.findUnique({
-        where: { employeeId_month_year: { employeeId, month, year } },
-      }),
-    ]);
 
   const flags: string[] = [];
   let mtdRegularMinutes = 0;
@@ -156,11 +175,6 @@ export async function computeLiveEarnings(
     }
   }
 
-  const unpaidDays = await unpaidLeaveDaysInMonthEnhanced(
-    employeeId,
-    month,
-    year
-  );
   const dailyRate =
     expectedMonthMinutes > 0
       ? ctx.employee.basicSalary / (expectedMonthMinutes / expectedDaily)

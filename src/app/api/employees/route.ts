@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import bcrypt from "bcryptjs";
 import {
   HR_ROLES,
   apiError,
@@ -8,15 +7,8 @@ import {
   requireTenant,
 } from "@/lib/api-auth";
 import { hasAnyRole } from "@/lib/rbac";
-import {
-  assertDeptInTenant,
-  assertEmployeeInTenant,
-  assertPositionInTenant,
-  employeeTenantWhere,
-} from "@/lib/tenant";
-import { nextEmpCode } from "@/lib/hr-rules";
-import { DEFAULT_ONBOARDING_STEPS } from "@/lib/onboarding";
-import { generateTempPassword } from "@/lib/temp-password";
+import { employeeTenantWhere } from "@/lib/tenant";
+import { createCompanyEmployee } from "@/lib/employee-actions";
 import { parseBody, serverError } from "@/lib/validate";
 import { employeeCreateSchema } from "@/lib/validators";
 
@@ -74,135 +66,22 @@ export async function POST(req: Request) {
   try {
     const parsed = await parseBody(req, employeeCreateSchema);
     if (!parsed.ok) return parsed.error;
-    const {
-      firstName,
-      lastName,
-      email,
-      phone,
-      dateOfBirth,
-      gender,
-      nationalId,
-      departmentId,
-      positionId,
-      joiningDate,
-      employmentType,
-      workLocation,
-      biometricPin,
-      basicSalary,
-      managerId,
-      address,
-      city,
-      country,
-      bankName,
-      bankAccount,
-      emergencyName,
-      emergencyRelation,
-      emergencyPhone,
-      avatar,
-      cnicFront,
-      cnicBack,
-    } = parsed.data;
-
-    if (!(await assertDeptInTenant(departmentId, tenant.companyId))) {
-      return apiError("Department not in your company", 403, "FORBIDDEN");
+    if (!tenant.companyId) {
+      return apiError("No company on this account", 403, "FORBIDDEN");
     }
-    if (!(await assertPositionInTenant(positionId, tenant.companyId))) {
-      return apiError("Position not in your company", 403, "FORBIDDEN");
-    }
-    if (
-      managerId &&
-      !(await assertEmployeeInTenant(managerId, tenant.companyId))
-    ) {
-      return apiError("Manager not in your company", 403, "FORBIDDEN");
-    }
-
-    const existingEmp = await db.employee.findUnique({ where: { email } });
-    if (existingEmp) {
-      return apiError("Email already in use", 400, "VALIDATION");
-    }
-
-    const existingUser = await db.user.findUnique({ where: { email } });
-    if (existingUser) {
-      return apiError(
-        "A user account with this email already exists",
-        400,
-        "VALIDATION"
-      );
-    }
-
-    const empCode = await nextEmpCode(tenant.companyId);
-    const plainTemp = generateTempPassword();
-    const tempPassword = await bcrypt.hash(plainTemp, 12);
-
-    const user = await db.user.create({
-      data: {
-        name: `${firstName} ${lastName}`,
-        email,
-        password: tempPassword,
-        role: "EMPLOYEE",
-        isActive: true,
-        mustChangePassword: true,
-        companyId: tenant.companyId,
-      },
+    const saved = await createCompanyEmployee({
+      companyId: tenant.companyId,
+      ...parsed.data,
     });
-
-    const employee = await db.employee.create({
-      data: {
-        empCode,
-        userId: user.id,
-        companyId: tenant.companyId,
-        departmentId,
-        positionId,
-        firstName,
-        lastName,
-        email,
-        phone: phone || null,
-        dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
-        gender: gender || null,
-        nationalId: nationalId || null,
-        joiningDate: new Date(joiningDate),
-        employmentType: employmentType || "FULL_TIME",
-        workLocation: workLocation || "ON_SITE",
-        biometricPin: biometricPin?.trim() || null,
-        status: "ACTIVE",
-        basicSalary: basicSalary ?? 0,
-        managerId: managerId || null,
-        address: address || null,
-        city: city || null,
-        country: country || null,
-        bankName: bankName || null,
-        bankAccount: bankAccount || null,
-        avatar: avatar || null,
-        cnicFront: cnicFront || null,
-        cnicBack: cnicBack || null,
-      },
-    });
-
-    if (emergencyName && emergencyPhone) {
-      await db.emergencyContact.create({
-        data: {
-          employeeId: employee.id,
-          name: emergencyName,
-          relation: emergencyRelation || "Family",
-          phone: emergencyPhone,
-        },
-      });
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
     }
-
-    await db.onboardingChecklist.create({
-      data: {
-        employeeId: employee.id,
-        stepsJson: JSON.stringify(DEFAULT_ONBOARDING_STEPS),
-        progressPercent: 0,
-      },
-    });
 
     return NextResponse.json({
       success: true,
-      employee,
-      temporaryPassword: plainTemp,
-      loginHint:
-        "Share this one-time temporary password with the employee. They should change it from Settings after login.",
+      employee: saved.employee,
+      temporaryPassword: saved.temporaryPassword,
+      loginHint: saved.loginHint,
     });
   } catch (err: unknown) {
     const msg =

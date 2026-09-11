@@ -1,13 +1,10 @@
-import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
 import {
   HR_ROLES,
   apiError,
   requireRoles,
   requireTenant,
 } from "@/lib/api-auth";
-import { generateTempPassword } from "@/lib/temp-password";
-import { assertEmployeeInTenant, employeeTenantWhere } from "@/lib/tenant";
+import { resetCompanyEmployeePassword } from "@/lib/employee-actions";
 import { serverError } from "@/lib/validate";
 
 /**
@@ -25,68 +22,27 @@ export async function POST(
   if (roleErr) return roleErr;
 
   const { id } = await params;
+  if (!tenant.companyId) {
+    return apiError("No company on this account", 403, "FORBIDDEN");
+  }
 
   try {
-    if (!(await assertEmployeeInTenant(id, tenant.companyId))) {
-      return apiError("Employee not found", 404, "NOT_FOUND");
-    }
-
-    const emp = await db.employee.findFirst({
-      where: { id, ...employeeTenantWhere(tenant.companyId) },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        empCode: true,
-        userId: true,
-        user: { select: { id: true, role: true, email: true } },
-      },
+    const saved = await resetCompanyEmployeePassword({
+      companyId: tenant.companyId,
+      actorUserId: tenant.userId,
+      actorRole: tenant.role,
+      employeeId: id,
     });
-
-    if (!emp?.user) {
-      return apiError("Employee login not found", 404, "NOT_FOUND");
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
     }
-
-    // Only Super Admin may reset another Super Admin
-    if (
-      emp.user.role === "SUPER_ADMIN" &&
-      tenant.role !== "SUPER_ADMIN"
-    ) {
-      return apiError(
-        "Only Super Admin can reset a Super Admin password",
-        403,
-        "FORBIDDEN"
-      );
-    }
-
-    // Do not allow wiping your own login this way (use Settings → Change password)
-    if (emp.userId === tenant.userId) {
-      return apiError(
-        "Use Settings → Change password for your own account",
-        400,
-        "VALIDATION"
-      );
-    }
-
-    const temporaryPassword = generateTempPassword();
-    const passwordHash = await bcrypt.hash(temporaryPassword, 12);
-
-    await db.user.update({
-      where: { id: emp.userId },
-      data: {
-        password: passwordHash,
-        mustChangePassword: true,
-      },
-    });
-
     return Response.json({
       success: true,
-      email: emp.user.email || emp.email,
-      empCode: emp.empCode,
-      name: `${emp.firstName} ${emp.lastName}`,
-      temporaryPassword,
-      note: "Share this password once. It will not be shown again.",
+      email: saved.email,
+      empCode: saved.empCode,
+      name: saved.name,
+      temporaryPassword: saved.temporaryPassword,
+      note: saved.note,
     });
   } catch (err) {
     return serverError(

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { HR_ROLES, apiError, requireRoles, requireTenant } from "@/lib/api-auth";
-import { assertApplicationInTenant } from "@/lib/tenant";
+import { scheduleInterview } from "@/lib/talent-actions";
 import { parseBody, serverError } from "@/lib/validate";
 import { interviewCreateSchema } from "@/lib/validators";
 
@@ -39,30 +39,22 @@ export async function POST(req: Request) {
   try {
     const parsed = await parseBody(req, interviewCreateSchema);
     if (!parsed.ok) return parsed.error;
-    const { applicationId, type, scheduledAt, duration, location, notes } =
-      parsed.data;
-
-    if (!(await assertApplicationInTenant(applicationId, tenant.companyId))) {
-      return apiError("Application not found", 403, "FORBIDDEN");
+    if (!tenant.companyId) {
+      return apiError("No company on this account", 403, "FORBIDDEN");
     }
-
-    const interview = await db.interview.create({
-      data: {
-        applicationId,
-        type: type || "HR",
-        scheduledAt: new Date(scheduledAt),
-        duration: duration ? Number(duration) : 60,
-        location: location || null,
-        notes: notes || null,
-      },
+    const saved = await scheduleInterview({
+      companyId: tenant.companyId,
+      applicationId: parsed.data.applicationId,
+      type: parsed.data.type,
+      scheduledAt: parsed.data.scheduledAt,
+      duration: parsed.data.duration,
+      location: parsed.data.location,
+      notes: parsed.data.notes,
     });
-
-    await db.application.update({
-      where: { id: applicationId },
-      data: { status: "INTERVIEW" },
-    });
-
-    return Response.json({ success: true, interview });
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
+    }
+    return Response.json({ success: true, interview: saved.interview });
   } catch (err) {
     return serverError("interviews", err, "Failed to create interview");
   }

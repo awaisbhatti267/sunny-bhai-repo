@@ -82,6 +82,8 @@ model Company {
   payrollAdjustments PayrollAdjustment[]
   payrollAuditLogs PayrollAuditLog[]
   companyInvoiceDocs CompanyInvoiceDoc[]
+  userNotifications  UserNotification[]
+  agentActionLogs    AgentActionLog[]
 }
 
 model User {
@@ -107,6 +109,8 @@ model User {
   directMessages DirectMessage[]
   passwordResetTokens PasswordResetToken[]
   companyInvoiceDocsUploaded CompanyInvoiceDoc[]
+  notifications UserNotification[]
+  agentActionLogs AgentActionLog[]
 
   @@index([companyId])
   @@index([companyId, role])
@@ -881,6 +885,47 @@ model NotificationPref {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// In-app inbox item for a specific user (e.g. salary marked paid).
+model UserNotification {
+  id        String    @id @default(cuid())
+  userId    String
+  companyId String?
+  /// PAYROLL_PAID, …
+  type      String
+  title     String
+  message   String
+  href      String?
+  /// Source record id (payroll row, etc.) — used for de-dupe
+  entityId  String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, type, entityId])
+  @@index([userId, readAt, createdAt])
+  @@index([companyId, createdAt])
+}
+
+/// Dashboard agent tool calls (reads + confirmed writes).
+model AgentActionLog {
+  id         String   @id @default(cuid())
+  userId     String
+  companyId  String?
+  role       String
+  graph      String
+  tool       String
+  argsJson   String?
+  resultJson String?
+  confirmed  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company    Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([userId, createdAt])
 }
 
 model Alert {

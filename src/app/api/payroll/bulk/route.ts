@@ -1,13 +1,12 @@
-import { db } from "@/lib/db";
 import {
   PAYROLL_ROLES,
   apiError,
   requireRoles,
   requireTenant,
 } from "@/lib/api-auth";
-import { buildPayrollBulkWhere } from "@/lib/payroll-bulk";
 import { parseBody, serverError } from "@/lib/validate";
 import { payrollBulkStatusSchema } from "@/lib/validators";
+import { markProcessedPayrollPaid } from "@/lib/payroll-actions";
 
 export async function POST(req: Request) {
   const { tenant, error } = await requireTenant();
@@ -15,42 +14,26 @@ export async function POST(req: Request) {
 
   const roleErr = await requireRoles(tenant, [...PAYROLL_ROLES]);
   if (roleErr) return roleErr;
+  if (!tenant.companyId) return apiError("No company", 400, "VALIDATION");
 
   try {
     const parsed = await parseBody(req, payrollBulkStatusSchema);
     if (!parsed.ok) return parsed.error;
 
     const { month, year, employeeId } = parsed.data;
-    const where = buildPayrollBulkWhere({
+    const result = await markProcessedPayrollPaid({
       companyId: tenant.companyId,
       month,
       year,
       employeeId,
     });
-
-    const records = await db.payrollRecord.findMany({
-      where,
-      select: { id: true },
-    });
-
-    if (records.length === 0) {
-      return apiError("No processed payroll records found for this period", 404, "NOT_FOUND");
+    if (!result.ok) {
+      return apiError(result.message, 404, "NOT_FOUND");
     }
-
-    const result = await db.payrollRecord.updateMany({
-      where,
-      data: {
-        status: "PAID",
-        paidAt: new Date(),
-      },
-    });
-
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("payroll");
 
     return Response.json({
       success: true,
-      updated: result.count,
+      updated: result.updated,
       month,
       year,
       employeeId: employeeId ?? null,

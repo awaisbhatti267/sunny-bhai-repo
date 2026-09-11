@@ -2,8 +2,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiError, requireTenant } from "@/lib/api-auth";
 import { PAYSLIP_REQUEST_REASONS } from "@/lib/payslip-request";
+import { submitPayslipRequest } from "@/lib/ess-actions";
 import { parseBody, serverError } from "@/lib/validate";
-import { revalidateModule } from "@/lib/revalidate";
 import { hasAnyRole, HR_ROLES, PAYROLL_ROLES } from "@/lib/rbac";
 
 const reasonValues = PAYSLIP_REQUEST_REASONS.map((r) => r.value) as [
@@ -87,35 +87,18 @@ export async function POST(req: Request) {
     });
     if (!me) return apiError("No employee profile linked", 400);
 
-    const pending = await db.payslipRequest.findFirst({
-      where: { employeeId: me.id, status: "PENDING" },
+    const saved = await submitPayslipRequest({
+      companyId: tenant.companyId,
+      employeeId: me.id,
+      monthCount: parsed.data.monthCount,
+      reasonType: parsed.data.reasonType,
+      reasonText: parsed.data.reasonText,
     });
-    if (pending) {
-      return apiError(
-        "You already have a pending payslip request. Wait for HR review.",
-        409,
-        "CONFLICT"
-      );
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
     }
 
-    const created = await db.payslipRequest.create({
-      data: {
-        companyId: tenant.companyId,
-        employeeId: me.id,
-        monthCount: parsed.data.monthCount,
-        reasonType: parsed.data.reasonType,
-        reasonText: parsed.data.reasonText.trim(),
-        status: "PENDING",
-      },
-    });
-
-    revalidateModule("payroll", [
-      "/dashboard",
-      "/dashboard/my-payslips",
-      "/dashboard/payroll/payslip-requests",
-    ]);
-
-    return Response.json({ success: true, request: created });
+    return Response.json({ success: true, request: saved.data });
   } catch (err) {
     return serverError("payslip-request-create", err, "Failed to submit request");
   }

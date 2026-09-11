@@ -57,7 +57,7 @@ export async function getLoginLockStatus(email: string): Promise<{
     (row.lockedUntil && row.lockedUntil.getTime() <= now) ||
     (!row.lockedUntil && now - row.firstAt.getTime() > WINDOW_MS)
   ) {
-    await db.loginLockout.delete({ where: { email: k } }).catch(() => undefined);
+    await db.loginLockout.deleteMany({ where: { email: k } });
     return { locked: false, retryAfterSec: 0, failures: 0 };
   }
 
@@ -127,7 +127,7 @@ export async function clearLoginFailures(email: string) {
   const k = key(email);
   if (!k) return;
   await withDbFallback(
-    () => db.loginLockout.delete({ where: { email: k } }),
+    () => db.loginLockout.deleteMany({ where: { email: k } }),
     undefined
-  ).catch(() => undefined);
+  );
 }

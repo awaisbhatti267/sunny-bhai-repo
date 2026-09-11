@@ -10,7 +10,6 @@ import {
 import { revalidateModule } from "@/lib/revalidate";
 import {
   assertEmployeeInTenant,
-  employeeTenantWhere,
   getCompanyForTenant,
 } from "@/lib/tenant";
 import {
@@ -22,6 +21,7 @@ import {
   isLateCheckIn,
   syncTodayAttendanceLateStatuses,
 } from "@/lib/attendance-late";
+import { markCompanyAttendanceBulk } from "@/lib/attendance-bulk";
 
 function combineDateTime(dateInput: string | Date, time?: string | null): Date | null {
   if (!time) return null;
@@ -152,82 +152,19 @@ export async function markAttendanceBulkAction(input: {
   if (roleErr) return { ok: false, error: roleErr };
 
   try {
-    const day = new Date(input.date);
-    day.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(day);
-    dayEnd.setHours(23, 59, 59, 999);
-
-    const inTenant = await db.employee.findMany({
-      where: {
-        id: { in: input.employeeIds },
-        ...employeeTenantWhere(tenant.companyId),
-      },
-      select: { id: true },
+    const result = await markCompanyAttendanceBulk({
+      companyId: tenant.companyId,
+      employeeIds: input.employeeIds,
+      date: input.date,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      status: input.status,
+      notes: input.notes,
     });
-    const allowedIds = inTenant.map((e) => e.id);
-    if (allowedIds.length === 0) {
-      return { ok: false, error: "No valid employees in your company" };
-    }
-
-    const onLeave = await db.leaveRequest.findMany({
-      where: {
-        employeeId: { in: allowedIds },
-        status: "APPROVED",
-        fromDate: { lte: dayEnd },
-        toDate: { gte: day },
-      },
-      select: { employeeId: true },
-    });
-    const leaveSet = new Set(onLeave.map((l) => l.employeeId));
-    const markIds = allowedIds.filter((id) => !leaveSet.has(id));
-
-    const company = await getCompanyForTenant(tenant.companyId);
-    const workingHours = company?.workingHours ?? 8;
-    const latePolicy = await getCompanyLatePolicy(tenant.companyId);
-    const checkInDate = combineDateTime(day, input.checkIn);
-    const checkOutDate = combineDateTime(day, input.checkOut);
-
-    let workHours: number | null = null;
-    let overtime: number | null = null;
-    let finalStatus = input.status || "PRESENT";
-    if (checkInDate && checkOutDate) {
-      workHours =
-        (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
-      overtime = calcOvertime(workHours, workingHours);
-    }
-    if (
-      checkInDate &&
-      isLateCheckIn(checkInDate, latePolicy) &&
-      finalStatus === "PRESENT"
-    ) {
-      finalStatus = "LATE";
-    }
-
-    if (markIds.length > 0) {
-      await db.$transaction([
-        db.attendance.deleteMany({
-          where: { employeeId: { in: markIds }, date: day },
-        }),
-        db.attendance.createMany({
-          data: markIds.map((employeeId) => ({
-            employeeId,
-            date: day,
-            checkIn: checkInDate,
-            checkOut: checkOutDate,
-            workHours,
-            overtime,
-            status: finalStatus,
-            notes: input.notes || null,
-          })),
-        }),
-      ]);
-    }
-
-    await syncTodayAttendanceLateStatuses(tenant.companyId);
-    revalidateModule("attendance");
+    if (!result.ok) return { ok: false, error: result.message };
     return {
       ok: true,
-      data: { marked: markIds.length, skippedLeave: leaveSet.size },
+      data: { marked: result.marked, skippedLeave: result.skippedLeave },
     };
   } catch {
     return { ok: false, error: "Failed to mark bulk attendance" };

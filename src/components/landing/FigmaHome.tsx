@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
+import { LandingChatWidget } from "@/components/landing/LandingChatWidget";
 
 const ASSET = "/landing/figma";
 
@@ -956,6 +957,7 @@ export default function FigmaHome({ session }: { session: unknown }) {
           © 2026 EmpHCM. All Rights Reserved.
         </div>
       </footer>
+      <LandingChatWidget />
     </div>
   );
 }

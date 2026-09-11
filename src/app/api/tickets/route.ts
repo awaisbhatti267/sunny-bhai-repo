@@ -1,4 +1,3 @@
-import { db } from "@/lib/db";
 import {
   HR_ROLES,
   apiError,
@@ -7,6 +6,7 @@ import {
   resolveEssEmployeeId,
 } from "@/lib/api-auth";
 import { assertEmployeeInTenant } from "@/lib/tenant";
+import { submitTicket } from "@/lib/ess-actions";
 import { parseBody, serverError } from "@/lib/validate";
 import { ticketCreateSchema } from "@/lib/validators";
 
@@ -36,22 +36,19 @@ export async function POST(req: Request) {
     const selfErr = await requireSelfOrRoles(tenant, employeeId, [...HR_ROLES]);
     if (selfErr) return selfErr;
 
-    const ticket = await db.ticket.create({
-      data: {
-        employeeId,
-        companyId: tenant.companyId,
-        category,
-        title,
-        description,
-        priority: priority || "MEDIUM",
-        status: "OPEN",
-      },
+    const saved = await submitTicket({
+      employeeId,
+      companyId: tenant.companyId,
+      category,
+      title,
+      description,
+      priority: priority || "MEDIUM",
     });
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
+    }
 
-    const { revalidateModule } = await import("@/lib/revalidate");
-    revalidateModule("tickets", ["/dashboard"]);
-
-    return Response.json({ success: true, ticket });
+    return Response.json({ success: true, ticket: saved.data });
   } catch (err) {
     return serverError("tickets", err, "Failed");
   }

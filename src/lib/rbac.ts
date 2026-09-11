@@ -69,6 +69,7 @@ export const TASK_MANAGER_ROLES = ["SUPER_ADMIN"] as const;
 export const TASK_ASSIGN_ALL_ROLES = [
   "SUPER_ADMIN",
   "HR_MANAGER",
+  "HR",
   "DEPT_HEAD",
   "COMPANY_PM",
 ] as const;

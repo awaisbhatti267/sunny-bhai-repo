@@ -4,14 +4,10 @@ import { apiError, requireTenant } from "@/lib/api-auth";
 import {
   canReviewProfileRequest,
   canSubmitProfileChangeRequest,
-  hasMeaningfulChange,
-  normalizeProposed,
   profileChangeFieldsSchema,
-  profileRequestNeedsSuperAdmin,
-  snapshotEmployeeProfile,
 } from "@/lib/profile-change-request";
+import { submitProfileChange } from "@/lib/ess-actions";
 import { parseBody, serverError } from "@/lib/validate";
-import { revalidateModule } from "@/lib/revalidate";
 import { hasAnyRole, HR_ROLES } from "@/lib/rbac";
 
 const createSchema = z.object({
@@ -109,49 +105,18 @@ export async function POST(req: Request) {
     });
     if (!me) return apiError("No employee profile linked", 400);
 
-    const pending = await db.profileChangeRequest.findFirst({
-      where: { employeeId: me.id, status: "PENDING" },
+    const saved = await submitProfileChange({
+      companyId: tenant.companyId,
+      employeeId: me.id,
+      role: tenant.role,
+      proposed: parsed.data.proposed,
+      note: parsed.data.note,
     });
-    if (pending) {
-      const waitFor = profileRequestNeedsSuperAdmin(tenant.role)
-        ? "Super Admin"
-        : "HR";
-      return apiError(
-        `You already have a pending profile change request. Wait for ${waitFor} review.`,
-        409,
-        "CONFLICT"
-      );
+    if (!saved.ok) {
+      return apiError(saved.message, saved.status, saved.code);
     }
 
-    const proposed = normalizeProposed(parsed.data.proposed);
-    const current = await snapshotEmployeeProfile(me.id);
-    if (!hasMeaningfulChange(proposed, current)) {
-      return apiError(
-        "Change at least one field before submitting",
-        400,
-        "VALIDATION"
-      );
-    }
-
-    const created = await db.profileChangeRequest.create({
-      data: {
-        companyId: tenant.companyId,
-        employeeId: me.id,
-        proposedJson: JSON.stringify(proposed),
-        currentJson: JSON.stringify(current),
-        note: parsed.data.note?.trim() || null,
-        status: "PENDING",
-      },
-    });
-
-    revalidateModule("settings", [
-      "/dashboard",
-      "/dashboard/settings",
-      "/dashboard/settings/profile-requests",
-    ]);
-    revalidateModule("employees", ["/dashboard/employees"]);
-
-    return Response.json({ success: true, request: created });
+    return Response.json({ success: true, request: saved.data });
   } catch (err) {
     return serverError(
       "profile-change-create",

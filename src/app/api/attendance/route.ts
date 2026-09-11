@@ -29,6 +29,7 @@ import {
 import { parseBody, serverError } from "@/lib/validate";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/dates";
 import { attendanceCreateSchema } from "@/lib/validators";
+import { selfClockIn, selfClockOut } from "@/lib/attendance-self-punch";
 
 /** Run after HTTP response so check-in/out stays fast. */
 function afterPunch(task: () => Promise<void>) {
@@ -119,259 +120,44 @@ export async function POST(req: Request) {
     });
     const isSelf = me?.id === employeeId;
 
-    /**
-     * Self clock-in: pin to company "today".
-     * - Same-day open session → reject (must clock out first)
-     * - Prior-day open session → auto-close so today can start fresh
-     * - Same-day already checked out → upsert new check-in (timer resets)
-     */
-    if (isSelf && checkInDate && !checkOutDate) {
-      const todayKey = todayKeyInTimezone(latePolicy.timeZone);
-      day = parseLocalDateKey(todayKey);
-      // Prefer client ISO instant; fall back to combine with today
-      checkInDate =
-        checkIn && (checkIn.includes("T") || checkIn.length > 10)
-          ? new Date(checkIn)
-          : combineDateTime(day, checkIn);
-      if (!checkInDate || Number.isNaN(checkInDate.getTime())) {
-        checkInDate = new Date();
-      }
-
-      const openSession = await db.attendance.findFirst({
-        where: {
-          employeeId,
-          companyId: tenant.companyId,
-          checkIn: { not: null },
-          checkOut: null,
-        },
-        orderBy: { checkIn: "desc" },
+    if (isSelf && checkOutDate) {
+      const saved = await selfClockOut({
+        companyId: tenant.companyId,
+        employeeId,
+        at: checkOutDate,
+        notes,
       });
-
-      if (openSession?.checkIn) {
-        const openDayKey = dateKeyInTimezone(
-          openSession.checkIn,
-          latePolicy.timeZone
-        );
-        if (openDayKey === todayKey) {
-          return apiError(
-            "Already checked in. Clock out before checking in again.",
-            409,
-            "CONFLICT"
-          );
-        }
-
-        // Auto-close stale overnight/open session onto its check-in day
-        const closeAt = new Date();
-        const staleDay = attendanceDayFromCheckIn(
-          openSession.checkIn,
-          latePolicy.timeZone
-        );
-        const staleSpan =
-          (closeAt.getTime() - openSession.checkIn.getTime()) /
-          (1000 * 60 * 60);
-        const staleStatus =
-          isLateCheckIn(openSession.checkIn, latePolicy) &&
-          (openSession.status === "PRESENT" || !openSession.status)
-            ? "LATE"
-            : openSession.status || "PRESENT";
-
-        const needsDateFix =
-          openSession.date.getTime() !== staleDay.getTime();
-        if (needsDateFix) {
-          const conflict = await db.attendance.findFirst({
-            where: {
-              employeeId,
-              date: staleDay,
-              NOT: { id: openSession.id },
-            },
-            select: { id: true },
-          });
-          if (conflict) {
-            await db.attendance.delete({ where: { id: conflict.id } });
-          }
-        }
-
-        const closed = await db.attendance.update({
-          where: { id: openSession.id },
-          data: {
-            companyId: tenant.companyId,
-            ...(needsDateFix ? { date: staleDay } : {}),
-            checkOut: closeAt,
-            // Provisional wall span; overwrite with active via finalize below
-            workHours: staleSpan,
-            spanHours: staleSpan,
-            overtime: calcOvertime(staleSpan, workingHours),
-            status: staleStatus,
-          },
-        });
-
-        await closeOpenPresenceFast({
-          companyId: tenant.companyId,
-          employeeId,
-          endedAt: closeAt,
-        });
-
-        // Must await so workHours = active presence before continuing to today's check-in
-        await finalizePresenceOnCheckOut({
-          companyId: tenant.companyId,
-          employeeId,
-          attendanceId: closed.id,
-          checkIn: openSession.checkIn!,
-          checkOut: closeAt,
-        });
-
-        afterPunch(async () => {
-          const { syncOvertimeFromAttendance } = await import(
-            "@/lib/payroll-engine/sync-overtime"
-          );
-          await syncOvertimeFromAttendance({
-            companyId: tenant.companyId,
-            employeeId,
-            attendanceId: closed.id,
-            checkIn: openSession.checkIn!,
-            checkOut: closeAt,
-          });
-        });
+      if (!saved.ok) {
+        return apiError(saved.message, saved.status, saved.code);
       }
+      return Response.json({
+        success: true,
+        attendance: saved.data.attendance,
+        closedPriorDay: saved.data.closedPriorDay,
+        sessionDate: saved.data.sessionDate,
+      });
     }
 
-    /**
-     * Self clock-out: always close the real open session (even if started days ago).
-     * Avoids orphan open rows when client sends today's date by mistake.
-     */
-    if (isSelf && checkOutDate) {
-      const openSession = await db.attendance.findFirst({
-        where: {
-          employeeId,
-          companyId: tenant.companyId,
-          checkIn: { not: null },
-          checkOut: null,
-        },
-        orderBy: { checkIn: "desc" },
+    if (isSelf && checkIn && !checkOutDate) {
+      const todayKey = todayKeyInTimezone(latePolicy.timeZone);
+      day = parseLocalDateKey(todayKey);
+      const at =
+        checkIn.includes("T") || checkIn.length > 10
+          ? new Date(checkIn)
+          : combineDateTime(day, checkIn);
+      const saved = await selfClockIn({
+        companyId: tenant.companyId,
+        employeeId,
+        at: at && !Number.isNaN(at.getTime()) ? at : new Date(),
+        notes,
       });
-
-      if (openSession?.checkIn) {
-        // Always keep / fix row on the check-in calendar day (not "today")
-        day = attendanceDayFromCheckIn(
-          openSession.checkIn,
-          latePolicy.timeZone
-        );
-        checkInDate = openSession.checkIn;
-
-        if (await hasApprovedLeaveOnDate(employeeId, day)) {
-          return apiError(
-            "Cannot mark attendance: employee has approved leave on this date",
-            409,
-            "CONFLICT"
-          );
-        }
-
-        spanHours =
-          (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
-        // Provisional wall values; finalizePresence overwrites workHours with active
-        workHours = spanHours;
-        overtime = calcOvertime(workHours, workingHours);
-
-        if (
-          checkInDate &&
-          isLateCheckIn(checkInDate, latePolicy) &&
-          finalStatus === "PRESENT"
-        ) {
-          finalStatus = "LATE";
-        }
-
-        // If date must move, avoid unique conflicts
-        const needsDateFix =
-          openSession.date.getTime() !== day.getTime();
-
-        let attendance;
-        if (needsDateFix) {
-          const conflict = await db.attendance.findFirst({
-            where: {
-              employeeId,
-              date: day,
-              NOT: { id: openSession.id },
-            },
-            select: { id: true },
-          });
-          if (conflict) {
-            await db.attendance.delete({ where: { id: conflict.id } });
-          }
-          attendance = await db.attendance.update({
-            where: { id: openSession.id },
-            data: {
-              companyId: tenant.companyId,
-              date: day,
-              checkOut: checkOutDate,
-              workHours,
-              spanHours,
-              overtime,
-              status: finalStatus,
-              notes: notes || undefined,
-            },
-          });
-        } else {
-          attendance = await db.attendance.update({
-            where: { id: openSession.id },
-            data: {
-              companyId: tenant.companyId,
-              checkOut: checkOutDate,
-              workHours,
-              spanHours,
-              overtime,
-              status: finalStatus,
-              notes: notes || undefined,
-            },
-          });
-        }
-
-        await closeOpenPresenceFast({
-          companyId: tenant.companyId,
-          employeeId,
-          endedAt: checkOutDate,
-        });
-
-        const finalized = await finalizePresenceOnCheckOut({
-          companyId: tenant.companyId,
-          employeeId,
-          attendanceId: attendance.id,
-          checkIn: checkInDate!,
-          checkOut: checkOutDate,
-        });
-
-        afterPunch(async () => {
-          const { syncOvertimeFromAttendance } = await import(
-            "@/lib/payroll-engine/sync-overtime"
-          );
-          await syncOvertimeFromAttendance({
-            companyId: tenant.companyId,
-            employeeId,
-            attendanceId: attendance.id,
-            checkIn: checkInDate!,
-            checkOut: checkOutDate,
-          });
-          await repairAttendanceDatesToCheckInDay(
-            tenant.companyId,
-            latePolicy.timeZone
-          );
-          await syncTodayAttendanceLateStatuses(tenant.companyId);
-          const { revalidateModule } = await import("@/lib/revalidate");
-          revalidateModule("attendance");
-        });
-
-        return Response.json({
-          success: true,
-          attendance: {
-            ...attendance,
-            workHours: finalized.workHours,
-            activeHours: finalized.activeHours,
-            spanHours: finalized.spanHours,
-            overtime: finalized.overtime,
-          },
-          closedPriorDay: true,
-          sessionDate: day.toISOString(),
-        });
+      if (!saved.ok) {
+        return apiError(saved.message, saved.status, saved.code);
       }
+      return Response.json({
+        success: true,
+        attendance: saved.data.attendance,
+      });
     }
 
     if (await hasApprovedLeaveOnDate(employeeId, day)) {
