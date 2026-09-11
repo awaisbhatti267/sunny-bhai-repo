@@ -32,6 +32,7 @@ export const WRITE_TOOLS = new Set([
   "enroll_training",
   "community_dm",
   "community_post",
+  "request_review",
   "mark_attendance",
   "decide_leave",
   "decide_regularization",
@@ -126,6 +127,7 @@ const EMPLOYEE_TOOLS = [
   "enroll_training",
   "community_dm",
   "community_post",
+  "request_review",
 ] as const;
 
 export const TOOLS_BY_GRAPH: Record<GraphKind, readonly string[]> = {

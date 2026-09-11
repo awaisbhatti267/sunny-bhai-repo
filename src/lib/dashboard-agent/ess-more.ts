@@ -4,7 +4,7 @@ import {
   PAYSLIP_REQUEST_REASONS,
   type PayslipRequestReason,
 } from "@/lib/payslip-request";
-import { enrollInTraining, submitPayslipRequest } from "@/lib/ess-actions";
+import { enrollInTraining, submitPayslipRequest, requestPerformanceReview } from "@/lib/ess-actions";
 import {
   findCommunityPeers,
   postCommunityChannelMessage,
@@ -395,4 +395,40 @@ export async function executeCommunityPost(
   });
   if (!saved.ok) return failFrom(saved);
   return { ok: true, text: `Posted in #${saved.data.channelName}.` };
+}
+
+export async function previewRequestReview(
+  ctx: AgentContext
+): Promise<ToolOutcome> {
+  const employeeId = await myEmployeeId(ctx);
+  if (!employeeId) {
+    return { ok: false, text: "No employee profile is linked to your account." };
+  }
+  return {
+    ok: true,
+    text: "Review this performance-review request, then Confirm. HR will be notified.",
+    confirm: {
+      tool: "request_review",
+      args: {},
+      preview: "Ask HR to share or schedule your performance review?",
+    },
+  };
+}
+
+export async function executeRequestReview(
+  ctx: AgentContext
+): Promise<ToolOutcome> {
+  const employeeId = await myEmployeeId(ctx);
+  if (!employeeId) {
+    return { ok: false, text: "No employee profile is linked to your account." };
+  }
+  const saved = await requestPerformanceReview({
+    companyId: ctx.companyId,
+    employeeId,
+  });
+  if (!saved.ok) return failFrom(saved);
+  return {
+    ok: true,
+    text: "Performance review request sent to HR. They will share or schedule it from Performance.",
+  };
 }

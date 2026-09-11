@@ -125,10 +125,12 @@ import {
   executeCommunityPost,
   executeEnrollTraining,
   executeRequestPayslip,
+  executeRequestReview,
   previewCommunityDm,
   previewCommunityPost,
   previewEnrollTraining,
   previewRequestPayslip,
+  previewRequestReview,
 } from "./ess-more";
 
 const empty = z.object({
@@ -207,6 +209,8 @@ export async function runAgentTool(
       return executeCommunityDm(ctx, args);
     case "community_post":
       return executeCommunityPost(ctx, args);
+    case "request_review":
+      return executeRequestReview(ctx);
     case "find_employee":
       return findEmployee(ctx, args);
     case "mark_attendance":
@@ -320,6 +324,7 @@ async function previewWrite(
   if (name === "enroll_training") return previewEnrollTraining(ctx, args);
   if (name === "community_dm") return previewCommunityDm(ctx, args);
   if (name === "community_post") return previewCommunityPost(ctx, args);
+  if (name === "request_review") return previewRequestReview(ctx);
   if (name === "mark_attendance") {
     return buildMarkPreview(ctx, args);
   }
@@ -1156,6 +1161,11 @@ export function langchainToolsFor(ctx: AgentContext) {
         channel: z.string().optional(),
         body: z.string().optional(),
       }),
+    }),
+    tool(async () => JSON.stringify(await runAgentTool(ctx, "request_review", {}, false)), {
+      name: "request_review",
+      description: "Preview asking HR to share or schedule a performance review. Requires confirm.",
+      schema: empty,
     }),
     tool(async (input) => JSON.stringify(await runAgentTool(ctx, "find_employee", input, false)), {
       name: "find_employee",

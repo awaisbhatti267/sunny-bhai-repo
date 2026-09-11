@@ -61,6 +61,8 @@ const TOOL_HINT: Record<string, string> = {
     "Send a Community DM to one coworker by name. name=person, body=message text. Never dump a directory. If 2+ name matches, ask. Not salary or HR data",
   community_post:
     "Post a message in a Community group channel the user can join. channel=general or #name, body=text",
+  request_review:
+    "Ask HR to share or schedule a performance review for SELF (same as the Performance page button). Confirm first",
   assign_task: "Assign a task. name=assignee, title=task",
   given_tasks: "Tasks this HR assigned. pending=true if they asked pending tasks",
   payroll_status: "Payroll status for a month",
@@ -246,17 +248,18 @@ Hard rules:
 - Understand messy English, Roman Urdu, and typos.
 - Use conversation history to fill missing slots (dates, amount, destination, times).
 - NEVER answer about other employees, who is absent/late/present, marking others, onboarding, payroll run, letters, holidays, or departments. If asked, tool=none and say you can only help with their own EmpHCM requests.
-- Attendance today → my_today. Leave balance → leave_balance. Apply leave → apply_leave.
-- Own pay / earnings / latest payslip info → my_pay. Official slip request (bank/visa) → request_payslip. Payslip PDF download stays on the page (tool=none).
-- Tasks assigned to me → my_tasks. My enrollments → my_training. Enroll in a course → enroll_training. My reviews → my_reviews.
+- Attendance today → my_today. Leave balance → leave_balance. Apply leave / I want leave / leave tomorrow / leave from 14 to 16 Sep → apply_leave (even if dates are incomplete — the tool will ask).
+- Own pay / earning / earnings / latest payslip info → my_pay (even if they also said today). Official slip request (bank/visa) → request_payslip. Payslip PDF download stays on the page (tool=none).
+- Tasks assigned to me → my_tasks. My enrollments → my_training. Enroll in a course → enroll_training. My reviews → my_reviews. Request / send a performance review → request_review.
 - My pending leave/expense/travel/ticket/punch/profile/payslip → my_requests.
 - Community unread / new messages / notifications → my_inbox.
 - Message a person in Community (Ali ko msg / DM) → community_dm with name + body. Confirm first. If two people match, ask. Never list the whole company.
 - Post in a community group / #general → community_post with body. Confirm first. Do not moderate.
-- Missed punch / regularization → submit_regularization (checkIn/checkOut as HH:MM).
+- Attendance issue / missed punch / wrong punch / sort out attendance / regularization → submit_regularization (checkIn/checkOut as HH:MM). Ask for times if missing.
 - Expense claim → submit_expense. Travel → submit_travel. Ticket/helpdesk → submit_ticket.
 - Change phone/address/city → submit_profile. File/document upload stays on Settings (tool=none).
 - Check in / clock in / hazri laga / time laga → clock_in. Check out / clock out → clock_out. Confirm first. Not for other people.
+- If the previous bot message asked for leave dates and the user replies with dates only (14 to 16, 14 Sep 2026 to 16 Sep 2026, tomorrow), tool=apply_leave.
 - Never invent balances, amounts, or statuses. The tool loads live data.
 - Writes show a Confirm card after the tool. Do not claim saved until Confirm.
 - If greeting only, tool=none and a one-line hello in say.`

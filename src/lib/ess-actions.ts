@@ -403,3 +403,32 @@ export async function enrollInTraining(params: {
   revalidateModule("training", ["/dashboard/training"]);
   return { ok: true, data: { id: enrollment.id, title: course.title } };
 }
+
+/** Same create path as POST /api/performance/request. */
+export async function requestPerformanceReview(params: {
+  companyId: string;
+  employeeId: string;
+}): Promise<EssOk<{ id: string }> | EssFail> {
+  const me = await db.employee.findFirst({
+    where: { id: params.employeeId },
+    select: { firstName: true, lastName: true, empCode: true },
+  });
+  if (!me) {
+    return fail("No employee profile linked to your account", 400, "VALIDATION");
+  }
+  const name = `${me.firstName} ${me.lastName} (${me.empCode})`;
+  const alert = await db.alert.create({
+    data: {
+      companyId: params.companyId,
+      type: "PERFORMANCE_REQUEST",
+      title: `Performance review requested — ${name}`,
+      message: `${name} requested that HR share or schedule their performance review.`,
+      targetRole: "HR_MANAGER",
+      scheduledAt: new Date(),
+      isSent: false,
+    },
+  });
+  revalidateModule("alerts");
+  revalidateModule("performance");
+  return { ok: true, data: { id: alert.id } };
+}

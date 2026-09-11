@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getCompanyForTenant } from "@/lib/tenant";
-import { toLocalDateKey } from "@/lib/dates";
+import { toLocalDateKey, parseLocalDateKey } from "@/lib/dates";
 import { countCommunityUnread, listCommunityChannels } from "@/lib/community";
 import {
   PROFILE_FIELD_LABELS,
@@ -458,7 +458,7 @@ export async function myInbox(ctx: AgentContext): Promise<ToolOutcome> {
   } else {
     bits.push("No unread notifications.");
   }
-  bits.push("Open Community or the bell icon to read them — I cannot post or moderate.");
+  bits.push("Open Community or the bell to read them. I can also DM a coworker or post in a group from this chat.");
   return { ok: true, text: bits.join("\n") };
 }
 
@@ -494,9 +494,23 @@ export async function previewSubmitRegularization(
   const today = await tzToday(ctx);
   const built = buildRegularizationArgs(ctx, args, today);
   if (!built.checkIn && !built.checkOut && built.creditHours == null) {
+    const day = await db.attendance.findFirst({
+      where: { employeeId, date: parseLocalDateKey(built.date) },
+      select: { checkIn: true, checkOut: true, status: true },
+    });
+    let punchLine = "";
+    if (day) {
+      const inn = day.checkIn
+        ? `${String(day.checkIn.getHours()).padStart(2, "0")}:${String(day.checkIn.getMinutes()).padStart(2, "0")}`
+        : "—";
+      const out = day.checkOut
+        ? `${String(day.checkOut.getHours()).padStart(2, "0")}:${String(day.checkOut.getMinutes()).padStart(2, "0")}`
+        : "open";
+      punchLine = ` ${built.date} is marked ${day.status} (${inn}–${out}).`;
+    }
     return {
       ok: false,
-      text: "Tell me the check-in and check-out times (for example: yesterday 9am to 6pm), or credit hours.",
+      text: `I can submit an attendance / missed-punch request for HR.${punchLine} Tell me the correct check-in and check-out times (for example: 9am to 6pm), or credit hours.`,
     };
   }
   const confirmArgs = {

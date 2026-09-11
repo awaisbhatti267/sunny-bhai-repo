@@ -58,11 +58,11 @@ export function parseDateRange(
     const t = addDaysKey(todayKey, -1);
     return { from: t, to: t };
   }
-  if (/\btomorrow|kal\b/.test(lower) && !/\btoday|aaj\b/.test(lower)) {
+  if (/\btomorrow|tomorow|tommorow|kal\b/.test(lower) && !/\btoday|aaj\b/.test(lower)) {
     const t = addDaysKey(todayKey, 1);
     return { from: t, to: t };
   }
-  if (/\btoday|aaj\b/.test(lower)) {
+  if (/\btoday|aaj\b/.test(lower) && !/\b\d{1,2}\s*(?:to|-|–|—)\s*\d{1,2}\b/.test(lower)) {
     return { from: todayKey, to: todayKey };
   }
 
@@ -72,18 +72,36 @@ export function parseDateRange(
   if (isoHit) return { from: isoHit[1], to: isoHit[2] };
 
   const oneIso = message.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-  if (oneIso) return { from: oneIso[1], to: oneIso[1] };
+  if (oneIso && !/\bto\b/.test(lower)) return { from: oneIso[1], to: oneIso[1] };
 
   const year = Number(todayKey.slice(0, 4));
+  const namedRange = message.match(
+    /(\d{1,2})\s+([A-Za-z]{3,})(?:\s+(\d{4}))?\s*(?:to|-|–|—)\s*(\d{1,2})(?:\s+([A-Za-z]{3,}))?(?:\s+(\d{4}))?/i
+  );
+  if (namedRange) {
+    const monthFrom = MONTHS[namedRange[2].toLowerCase()];
+    const monthTo =
+      MONTHS[(namedRange[5] || namedRange[2]).toLowerCase()] ?? monthFrom;
+    if (monthFrom && monthTo) {
+      const yFrom = namedRange[3] ? Number(namedRange[3]) : year;
+      const yTo = namedRange[6] ? Number(namedRange[6]) : yFrom;
+      return {
+        from: iso(yFrom, monthFrom, Number(namedRange[1])),
+        to: iso(yTo, monthTo, Number(namedRange[4])),
+      };
+    }
+  }
+
   const range = message.match(
     /(\d{1,2})\s*(?:to|-|–|—)\s*(\d{1,2})\s*([A-Za-z]+)/
   );
   if (range) {
     const month = MONTHS[range[3].toLowerCase()];
     if (month) {
+      const y = year;
       return {
-        from: iso(year, month, Number(range[1])),
-        to: iso(year, month, Number(range[2])),
+        from: iso(y, month, Number(range[1])),
+        to: iso(y, month, Number(range[2])),
       };
     }
   }
@@ -96,6 +114,33 @@ export function parseDateRange(
       const key = iso(y, month, Number(named[1]));
       return { from: key, to: key };
     }
+  }
+
+  const bare = message.match(/\b(\d{1,2})\s*(?:to|-|–|—)\s*(\d{1,2})\b/);
+  if (bare) {
+    const fromDay = Number(bare[1]);
+    const toDay = Number(bare[2]);
+    if (fromDay >= 1 && fromDay <= 31 && toDay >= 1 && toDay <= 31) {
+      const month = Number(todayKey.slice(5, 7));
+      const day = Number(todayKey.slice(8, 10));
+      let y = year;
+      let m = month;
+      if (fromDay < day) {
+        m += 1;
+        if (m > 12) {
+          m = 1;
+          y += 1;
+        }
+      }
+      return { from: iso(y, m, fromDay), to: iso(y, m, toDay) };
+    }
+  }
+
+  const dur = message.match(/\b(?:for|of)\s+(\d{1,2})\s*days?\b/i);
+  if (dur) {
+    const n = Math.min(30, Math.max(1, Number(dur[1])));
+    const from = addDaysKey(todayKey, 1);
+    return { from, to: addDaysKey(from, n - 1) };
   }
 
   return {};
@@ -111,6 +156,11 @@ export function normalizeChat(message: string) {
     .replace(/\basbent\b|\babsnt\b|\babset\b|\babsnet\b/g, "absent")
     .replace(/\bemploee\b|\bemplyee\b|\bemploye\b/g, "employee")
     .replace(/\blevae\b|\bleav\b/g, "leave")
+    .replace(/\btomorow\b|\btommorow\b|\btomorroww\b/g, "tomorrow")
+    .replace(/\battendence\b|\battandance\b|\battenden?ce\b|\battnec\b/g, "attendance")
+    .replace(/\bperformnce\b|\bperfomance\b|\bperfromance\b/g, "performance")
+    .replace(/\bearnings?\b/g, "earnings")
+    .replace(/\bplz\b|\bpls\b/g, "please")
     .replace(/\bare approve\b/g, "are approved")
     .replace(/\bapprove for\b/g, "approved for")
     .replace(/\bapprove d\b/g, "approved")
@@ -129,7 +179,6 @@ export function normalizeChat(message: string) {
     .replace(/\bmuh+a+m+[ae]d\b|\bmohamm[ae]d\b/g, "muhammad")
     .replace(/\bagian\b|\bagainn\b/g, "again")
     .replace(/\blyt\b|\blatee\b/g, "late")
-    .replace(/\battnec\b|\battandance\b|\battenden?ce\b/g, "attendance")
     .replace(/\bpunches\b/g, "punch")
     .replace(/\bpresnet\b|\bpresnt\b|\bprsent\b|\bpresentt\b/g, "present")
     .replace(/\bwhi\b|\bwhoo\b/g, "who")

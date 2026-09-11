@@ -22,6 +22,8 @@ const CHIPS: Record<string, { label: string; message: string }[]> = {
     { label: "Check out", message: "Check out now." },
     { label: "Today", message: "What's my attendance today?" },
     { label: "My leave", message: "What's my leave balance?" },
+    { label: "Apply leave", message: "I want leave from 14 Sep 2026 to 16 Sep 2026." },
+    { label: "Fix punch", message: "I have an attendance issue, please submit a missed punch request." },
     { label: "Earnings", message: "Show my earnings and latest payslip." },
     { label: "My tasks", message: "What tasks are assigned to me?" },
     { label: "My requests", message: "What requests of mine are still pending?" },

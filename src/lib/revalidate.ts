@@ -53,14 +53,24 @@ export function revalidateModule(
   extraPaths: string[] = []
 ) {
   for (const path of MODULE_PATHS[module]) {
-    revalidatePath(path);
+    try {
+      revalidatePath(path);
+    } catch {
+      /* scripts / tests outside a Next request */
+    }
   }
   for (const path of extraPaths) {
-    revalidatePath(path);
+    try {
+      revalidatePath(path);
+    } catch {
+      /* scripts / tests outside a Next request */
+    }
   }
-  revalidateTag(module, "max");
-  // Dashboard home aggregates share this tag (see dashboard-cache.ts)
-  revalidateTag("dash-stats", "max");
-  // Topbar bell + sidebar badges
-  revalidateTag("pending-inbox", "max");
+  try {
+    revalidateTag(module, "max");
+    revalidateTag("dash-stats", "max");
+    revalidateTag("pending-inbox", "max");
+  } catch {
+    /* scripts / tests outside a Next request */
+  }
 }

@@ -39,11 +39,15 @@ function fail(
 }
 
 function afterPunch(task: () => Promise<void>) {
-  after(() => {
+  const run = () =>
     void task().catch((err) =>
       console.error("[attendance] background punch work failed", err)
     );
-  });
+  try {
+    after(run);
+  } catch {
+    run();
+  }
 }
 
 async function closeOpenPresenceFast(opts: {

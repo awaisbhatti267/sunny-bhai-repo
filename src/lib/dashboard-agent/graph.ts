@@ -13,6 +13,7 @@ import {
 import { runAgentTool } from "./tools";
 import { graphKindForRole } from "./roles";
 import { routeWithIntelligence, type ChatTurn } from "./intent";
+import { keywordEmployee } from "./ess-route";
 
 export const AgentState = Annotation.Root({
   message: Annotation<string>(),
@@ -95,141 +96,13 @@ function employeeRefuse(message: string): string | null {
   return null;
 }
 
-function keywordEmployee(message: string): { name: string; args: Record<string, unknown> } | null {
-  const m = normalizeChat(message);
-  const pick = (name: string, args: Record<string, unknown> = { q: message }) => ({
-    name,
-    args,
-  });
-
-  if (
-    /\b(clock[- ]?out|check[- ]?out|punch out|time nikal)\b/.test(m) &&
-    !/\b(missed|regulariz|forgot)\b/.test(m)
-  ) {
-    return pick("clock_out", {});
-  }
-  if (
-    /\b(clock[- ]?in|check[- ]?in|punch in|hazri laga|time laga)\b/.test(m) &&
-    !/\b(missed|regulariz|forgot|didn't clock|did not clock)\b/.test(m)
-  ) {
-    return pick("clock_in", {});
-  }
-
-  if (
-    /\b(apply leave|leave apply|request leave|chutti|apply for leave)\b/.test(m) ||
-    (/\b(apply|request)\b/.test(m) && /\bleave\b/.test(m))
-  ) {
-    return pick("apply_leave");
-  }
-  if (
-    /\b(leave balance|remaining leave|kitni leave|kitni chutti|meri leave)\b/.test(m)
-  ) {
-    return pick("leave_balance", {});
-  }
-  if (
-    /\b(regulariz|missed punch|forgot (to )?clock|attendance fix)\b/.test(m)
-  ) {
-    return pick("submit_regularization");
-  }
-  if (
-    /\b(my (pending )?requests?|pending requests?|meri pending)\b/.test(m) ||
-    (/\bmy (expenses?|travels?|tickets?)\b/.test(m) &&
-      !/\b(submit|claim|add|raise|new)\b/.test(m)) ||
-    (/\bpending\b/.test(m) &&
-      /\b(leave|expense|travel|ticket|profile|punch)\b/.test(m) &&
-      /\b(my|meri|i )\b/.test(m))
-  ) {
-    return pick("my_requests", {});
-  }
-  if (
-    /\b(expense|claim)\b/.test(m) &&
-    !/\b(approve|reject|decide)\b/.test(m)
-  ) {
-    return pick("submit_expense");
-  }
-  if (
-    /\b(travel|trip)\b/.test(m) &&
-    !/\b(who|which|approve|reject|decide)\b/.test(m)
-  ) {
-    return pick("submit_travel");
-  }
-  if (
-    /\b(raise (a )?ticket|submit (a )?ticket|helpdesk|open (a )?ticket)\b/.test(m) ||
-    (/\bticket\b/.test(m) && /\b(submit|raise|open|create|it issue|laptop)\b/.test(m))
-  ) {
-    return pick("submit_ticket");
-  }
-  if (
-    /\b(update (my )?profile|change (my )?(phone|address|city)|profile change)\b/.test(
-      m
-    )
-  ) {
-    return pick("submit_profile");
-  }
-  if (
-    /\b(enroll|enrol|join course|join training)\b/.test(m) &&
-    !/\b(my training|my courses?)\b/.test(m)
-  ) {
-    return pick("enroll_training");
-  }
-  if (
-    (/\b(payslip|salary slip)\b/.test(m) &&
-      /\b(request|official|bank|visa|loan|embassy)\b/.test(m)) ||
-    /\bofficial slips?\b/.test(m)
-  ) {
-    return pick("request_payslip");
-  }
-  if (
-    (/\b(post|send|message|msg)\b/.test(m) &&
-      /\b(community group|#|channel|general)\b/.test(m) &&
-      !/\b(ko)\b/.test(m)) ||
-    (/\bcommunity group\b/.test(m) && /\b(msg|message|kaho|keh)\b/.test(m))
-  ) {
-    return pick("community_post");
-  }
-  if (
-    (/\b(message|msg|dm)\b/.test(m) &&
-      !/\b(new messages?|unread|notifications?)\b/.test(m)) ||
-    /\b(kaho|keh do|ko msg)\b/.test(m)
-  ) {
-    return pick("community_dm");
-  }
-  if (
-    /\b(community|unread|new messages?|notifications?|inbox)\b/.test(m) &&
-    !/\b(pending leave|expense|travel|send|post|msg kar|message)\b/.test(m)
-  ) {
-    return pick("my_inbox", {});
-  }
-  if (/\b(my tasks?|tasks assigned to me|meray tasks?)\b/.test(m)) {
-    return pick("my_tasks", {
-      q: message,
-      ...( /\bpending\b/.test(m) ? { pending: true } : {}),
-    });
-  }
-  if (/\btasks?\b/.test(m) && /\bpending\b/.test(m) && /\b(my|meri)\b/.test(m)) {
-    return pick("my_tasks", { q: message, pending: true });
-  }
-  if (/\b(my training|my courses?|enrolled)\b/.test(m)) {
-    return pick("my_training", {});
-  }
-  if (/\b(my (performance )?review|my appraisal|meri review)\b/.test(m)) {
-    return pick("my_reviews", {});
-  }
-  if (/\b(payslip|salary|earnings|net pay)\b/.test(m)) {
-    return pick("my_pay", {});
-  }
-  if (/\b(my|meri)\b/.test(m) && /\b(today|aaj|attendance|check-?in|hazri)\b/.test(m)) {
-    return pick("my_today", {});
-  }
-  if (/\b(today|aaj)\b/.test(m) && /\b(attendance|hazri|check-?in)\b/.test(m)) {
-    return pick("my_today", {});
-  }
-  return null;
-}
-
-function keywordTool(kind: GraphKind, message: string): { name: string; args: Record<string, unknown> } | null {
+function keywordTool(
+  kind: GraphKind,
+  message: string,
+  history: ChatTurn[] = []
+): { name: string; args: Record<string, unknown> } | null {
   if (kind === "employee") {
-    return keywordEmployee(message);
+    return keywordEmployee(message, history);
   }
   const m = normalizeChat(message);
   const allowed = TOOLS_BY_GRAPH[kind];
@@ -610,16 +483,40 @@ async function routeNode(state: State) {
   } catch {
     history = [];
   }
+
+  if (state.graphKind === "employee") {
+    const kw = keywordEmployee(message, history);
+    if (kw) {
+      return {
+        toolName: kw.name,
+        toolArgsJson: JSON.stringify(kw.args),
+        reply: "",
+        confirmJson: "",
+      };
+    }
+  }
+
   const intel = await routeWithIntelligence(state.graphKind, message, {
     userId: state.userId,
     history,
   });
   if (intel?.say && !intel.name) {
-    return { toolName: "", reply: intel.say, confirmJson: "" };
+    const fallback = keywordTool(state.graphKind, message, history);
+    if (fallback) {
+      return {
+        toolName: fallback.name,
+        toolArgsJson: JSON.stringify(fallback.args),
+        reply: "",
+        confirmJson: "",
+      };
+    }
+    if (!/i can do your own emphcm work|i can only help with their own/i.test(intel.say)) {
+      return { toolName: "", reply: intel.say, confirmJson: "" };
+    }
   }
   const hit = intel?.name
     ? { name: intel.name, args: intel.args }
-    : keywordTool(state.graphKind, message);
+    : keywordTool(state.graphKind, message, history);
   if (hit) {
     return {
       toolName: hit.name,
@@ -690,6 +587,9 @@ function compileKind(kind: GraphKind) {
 const graphs: Partial<Record<GraphKind, ReturnType<typeof compileKind>>> = {};
 
 export function getAgentGraph(kind: GraphKind) {
+  if (process.env.NODE_ENV !== "production") {
+    return compileKind(kind);
+  }
   if (!graphs[kind]) graphs[kind] = compileKind(kind);
   return graphs[kind]!;
 }
