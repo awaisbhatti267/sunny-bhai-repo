@@ -4,14 +4,17 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Receipt } from "lucide-react";
 import { ExpenseApproveButton } from "@/components/expense/ExpenseApproveButton";
-import { requirePageTenant, viaEmployee } from "@/lib/tenant";
+import { getMyEmployeeId, isEmployeeRole, requirePageTenant, viaEmployee } from "@/lib/tenant";
 import { APPROVER_ROLES, hasAnyRole, PAYROLL_ROLES } from "@/lib/rbac";
 
 export default async function ExpenseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const tenant = await requirePageTenant();
+  const selfScope = isEmployeeRole(tenant.role)
+    ? { employeeId: (await getMyEmployeeId()) ?? "__none__" }
+    : {};
   const claim = await db.expenseClaim.findFirst({
-    where: { id, ...viaEmployee(tenant.companyId) },
+    where: { id, ...viaEmployee(tenant.companyId), ...selfScope },
     include: { employee: { include: { department: true, position: true } } },
   });
   if (!claim) notFound();

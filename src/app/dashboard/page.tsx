@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { auth } from "@/lib/auth";
-import { getTenant, isEmployeeRole } from "@/lib/tenant";
+import { getMyEmployeeId, getTenant, isEmployeeRole } from "@/lib/tenant";
 import {
   Users,
   DollarSign,
@@ -80,6 +80,7 @@ export default async function DashboardPage() {
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const companyId = tenant?.companyId ?? null;
   const employeeView = isEmployeeRole(tenant?.role);
+  const myEmployeeId = employeeView ? await getMyEmployeeId() : null;
   const quickLinks = employeeView ? employeeQuickLinks : hrQuickLinks;
 
   return (
@@ -117,7 +118,11 @@ export default async function DashboardPage() {
       </div>
 
       <Suspense fallback={<DashboardStatsSkeleton />}>
-        <DashboardStats companyId={companyId} employeeView={employeeView} />
+        <DashboardStats
+          companyId={companyId}
+          employeeView={employeeView}
+          employeeId={myEmployeeId}
+        />
       </Suspense>
 
       <Suspense fallback={<DashboardFeedSkeleton />}>

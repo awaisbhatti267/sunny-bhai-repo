@@ -45,9 +45,11 @@ const alertTypeEmoji: Record<string, string> = {
 export async function DashboardStats({
   companyId,
   employeeView = false,
+  employeeId = null,
 }: {
   companyId: string | null;
   employeeView?: boolean;
+  employeeId?: string | null;
 }) {
   const empty = {
     totalEmployees: 0,
@@ -64,7 +66,9 @@ export async function DashboardStats({
     payroll: 0,
     attendanceRate: 0,
   };
-  const s = companyId ? await getCachedDashStats(companyId) : empty;
+  const s = companyId
+    ? await getCachedDashStats(companyId, employeeView ? employeeId : null)
+    : empty;
 
   const jobsHref = employeeView ? "/careers" : "/dashboard/recruitment";
 

@@ -36,7 +36,7 @@ export type DashStats = {
   attendanceRate: number;
 };
 
-async function loadDashStats(companyId: string): Promise<DashStats> {
+async function loadDashStats(companyId: string, employeeId?: string | null): Promise<DashStats> {
   const emp = employeeTenantWhere(companyId);
   const viaEmp = viaEmployee(companyId);
   const co = companyTenantWhere(companyId);
@@ -72,7 +72,7 @@ async function loadDashStats(companyId: string): Promise<DashStats> {
     db.task.count({
       where: {
         status: { in: ["TODO", "IN_PROGRESS", "REVIEW"] },
-        assignee: emp,
+        ...(employeeId ? { assigneeId: employeeId } : { assignee: emp }),
       },
     }),
     db.expenseClaim.count({ where: { status: "PENDING", ...viaEmp } }),
@@ -113,10 +113,10 @@ async function loadDashStats(companyId: string): Promise<DashStats> {
 }
 
 /** 60s tagged cache — invalidated when related modules mutate. */
-export function getCachedDashStats(companyId: string) {
+export function getCachedDashStats(companyId: string, employeeId?: string | null) {
   return unstable_cache(
-    () => loadDashStats(companyId),
-    ["dash-stats", companyId],
+    () => loadDashStats(companyId, employeeId),
+    ["dash-stats", companyId, employeeId ?? "company"],
     {
       revalidate: 60,
       tags: [

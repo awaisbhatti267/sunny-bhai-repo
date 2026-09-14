@@ -7,7 +7,7 @@ import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { ExportCSVButton } from "@/components/shared/ExportCSVButton";
 import { PaginationBar, PAGE_SIZE, parsePageParam, pageSkip } from "@/components/shared/PaginationBar";
 import { ResponsiveTable } from "@/components/shared/ResponsiveTable";
-import { requirePageTenant, viaEmployee } from "@/lib/tenant";
+import { getMyEmployeeId, isEmployeeRole, requirePageTenant, viaEmployee } from "@/lib/tenant";
 import { APPROVER_ROLES, hasAnyRole, PAYROLL_ROLES } from "@/lib/rbac";
 
 const CATEGORIES = ["TRAVEL", "FOOD", "MEDICAL", "ACCOMMODATION", "COMMUNICATION", "OTHER"];
@@ -21,6 +21,8 @@ export async function ExpenseContent({
   const { from, to, status } = params;
   const page = parsePageParam(params.page);
   const tenant = await requirePageTenant();
+  const employeeView = isEmployeeRole(tenant.role);
+  const myEmployeeId = employeeView ? await getMyEmployeeId() : null;
   const canApprove = hasAnyRole(tenant.role, APPROVER_ROLES);
   const canMarkPaid = hasAnyRole(tenant.role, PAYROLL_ROLES);
 
@@ -29,14 +31,20 @@ export async function ExpenseContent({
     lte: to ? (() => { const d = new Date(to); d.setHours(23, 59, 59, 999); return d; })() : new Date(),
   } : undefined;
 
+  const selfScope = employeeView
+    ? { employeeId: myEmployeeId ?? "__none__" }
+    : {};
+
   const where = {
     ...viaEmployee(tenant.companyId),
+    ...selfScope,
     ...(status ? { status } : {}),
     ...(dr ? { claimDate: dr } : {}),
   };
 
   const baseWhere = {
     ...viaEmployee(tenant.companyId),
+    ...selfScope,
     ...(dr ? { claimDate: dr } : {}),
   };
 
