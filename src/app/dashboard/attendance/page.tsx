@@ -10,6 +10,8 @@ export default function AttendancePage({
     from?: string;
     to?: string;
     page?: string;
+    status?: string;
+    employeeId?: string;
   }>;
 }) {
   return (

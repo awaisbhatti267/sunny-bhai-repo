@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import {
   displayHoursFromPunch,
+  formatCurrency,
   formatDate,
   formatDateTime,
   formatWorkHours,
@@ -161,6 +162,7 @@ export async function AttendanceContent({
           firstName: true,
           lastName: true,
           empCode: true,
+          basicSalary: true,
         },
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
       }),
@@ -184,6 +186,7 @@ export async function AttendanceContent({
       }),
     ]);
 
+  const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId);
   const timeZone = resolveCompanyTimezone(company?.timezone);
 
   // Count weekdays (Monday-Friday) in the date range
@@ -352,6 +355,8 @@ export async function AttendanceContent({
                 defaultValue={params.date ?? today}
                 className="text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {selectedEmployeeId && <input type="hidden" name="employeeId" value={selectedEmployeeId} />}
+              {selectedStatus && <input type="hidden" name="status" value={selectedStatus} />}
               <button type="submit" className="text-sm bg-slate-800 text-white rounded-xl px-4 py-2 hover:bg-slate-700">Go</button>
             </form>
           )}
@@ -397,11 +402,27 @@ export async function AttendanceContent({
                 className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-
+            <div className="flex flex-col min-w-[220px]">
+              <label htmlFor="attendance-employee" className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Employee</label>
+              <select
+                id="attendance-employee"
+                name="employeeId"
+                defaultValue={selectedEmployeeId ?? "all"}
+                className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">All employees</option>
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.firstName} {employee.lastName} · {employee.empCode}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 xl:ml-auto">
             {params.date && <input type="hidden" name="date" value={params.date} />}
+            {selectedStatus && <input type="hidden" name="status" value={selectedStatus} />}
             <button type="submit" className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
               Apply
             </button>
@@ -416,6 +437,21 @@ export async function AttendanceContent({
           </div>
         </div>
       </form>
+
+      {selectedEmployee && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-200 py-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">
+              {selectedEmployee.firstName} {selectedEmployee.lastName}
+            </p>
+            <p className="text-xs text-slate-500">{selectedEmployee.empCode}</p>
+          </div>
+          <div className="text-left sm:text-right">
+            <p className="text-xs text-slate-500">Monthly basic salary</p>
+            <p className="text-sm font-semibold text-slate-800">{formatCurrency(selectedEmployee.basicSalary)}</p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
@@ -518,7 +554,13 @@ export async function AttendanceContent({
         basePath="/dashboard/attendance"
         page={page}
         total={visibleTotal}
-        params={{ date: params.date, from: params.from, to: params.to }}
+        params={{
+          date: params.date,
+          from: params.from,
+          to: params.to,
+          status: selectedStatus ?? undefined,
+          employeeId: selectedEmployeeId ?? undefined,
+        }}
       />
     </div>
   );
