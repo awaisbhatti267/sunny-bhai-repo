@@ -18,7 +18,6 @@ import {
   DashboardStats,
   DashboardStatsSkeleton,
 } from "./DashboardPanels";
-import { EmpFigmaHomeDashboard } from "@/components/figma-employee/EmpFigmaHomeDashboard";
 
 const hrQuickLinks = [
   {
@@ -74,27 +73,21 @@ const employeeQuickLinks = [
   },
 ];
 
-/** Legacy employee/HR home — kept for non-EMPLOYEE roles (HR/Admin). */
-function LegacyDashboardHome({
-  sessionName,
-  greeting,
-  companyId,
-  employeeView,
-  myEmployeeId,
-  quickLinks,
-}: {
-  sessionName?: string | null;
-  greeting: string;
-  companyId: string | null;
-  employeeView: boolean;
-  myEmployeeId: string | null;
-  quickLinks: typeof hrQuickLinks | typeof employeeQuickLinks;
-}) {
+export default async function DashboardPage() {
+  const [session, tenant] = await Promise.all([auth(), getTenant()]);
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const companyId = tenant?.companyId ?? null;
+  const employeeView = isEmployeeRole(tenant?.role);
+  const myEmployeeId = employeeView ? await getMyEmployeeId() : null;
+  const quickLinks = employeeView ? employeeQuickLinks : hrQuickLinks;
+
   return (
     <div className="space-y-6">
       <div className="bg-gradient-to-r from-slate-900 via-blue-900 to-blue-800 rounded-2xl p-6 text-white">
         <h1 className="text-2xl font-bold">
-          {greeting}, {sessionName?.split(" ")[0]} 👋
+          {greeting}, {session?.user?.name?.split(" ")[0]} 👋
         </h1>
         <p className="text-blue-200 mt-0.5 text-sm">
           {new Date().toLocaleDateString("en-PK", {
@@ -136,32 +129,5 @@ function LegacyDashboardHome({
         <DashboardFeed companyId={companyId} employeeView={employeeView} />
       </Suspense>
     </div>
-  );
-}
-
-export default async function DashboardPage() {
-  const [session, tenant] = await Promise.all([auth(), getTenant()]);
-  const hour = new Date().getHours();
-  const greeting =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const companyId = tenant?.companyId ?? null;
-  const employeeView = isEmployeeRole(tenant?.role);
-  const myEmployeeId = employeeView ? await getMyEmployeeId() : null;
-  const quickLinks = employeeView ? employeeQuickLinks : hrQuickLinks;
-
-  /* Phase 1: EMPLOYEE role gets Figma home. Legacy home kept for other roles. */
-  if (tenant?.role === "EMPLOYEE") {
-    return <EmpFigmaHomeDashboard />;
-  }
-
-  return (
-    <LegacyDashboardHome
-      sessionName={session?.user?.name}
-      greeting={greeting}
-      companyId={companyId}
-      employeeView={employeeView}
-      myEmployeeId={myEmployeeId}
-      quickLinks={quickLinks}
-    />
   );
 }
