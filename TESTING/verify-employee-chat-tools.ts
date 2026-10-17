@@ -31,9 +31,10 @@ async function main() {
       console.error("No active EMPLOYEE with a profile in the database.");
       process.exit(1);
     }
+    const companyId: string = user.companyId;
     const ctx: AgentContext = {
       userId: user.id,
-      companyId: user.companyId,
+      companyId,
       role: user.role,
       graphKind: "employee",
     };
@@ -42,7 +43,7 @@ async function main() {
 
     const peer = await db.user.findFirst({
       where: {
-        companyId: user.companyId,
+        companyId,
         isActive: true,
         id: { not: user.id },
         employee: { isNot: null },
@@ -55,7 +56,7 @@ async function main() {
 
     const course = await db.trainingCourse.findFirst({
       where: {
-        companyId: user.companyId,
+        companyId,
         status: { in: ["UPCOMING", "ONGOING"] },
       },
       select: { title: true },
@@ -230,7 +231,7 @@ async function main() {
         tool: "request_review",
         verify: async () =>
           !!(await db.alert.findFirst({
-            where: { companyId: user.companyId, type: "PERFORMANCE_REQUEST" },
+            where: { companyId, type: "PERFORMANCE_REQUEST" },
             orderBy: { createdAt: "desc" },
           })),
       },
@@ -241,7 +242,7 @@ async function main() {
         verify: async () =>
           !!(await db.communityMessage.findFirst({
             where: {
-              companyId: user.companyId,
+              companyId,
               body: { contains: `chatbot-verify-${stamp}` },
             },
           })),
@@ -255,7 +256,7 @@ async function main() {
         verify: async () =>
           !!(await db.directMessage.findFirst({
             where: {
-              companyId: user.companyId,
+              companyId,
               body: { contains: `chatbot-verify-${stamp}` },
             },
           })),

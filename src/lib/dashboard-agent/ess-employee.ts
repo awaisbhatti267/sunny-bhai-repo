@@ -794,14 +794,34 @@ export async function myInbox(ctx: AgentContext, args: Record<string, unknown> =
       where: {
         companyId: ctx.companyId,
         authorId: { not: ctx.userId },
-        OR: memberships.map((m) => ({ channelId: m.channelId, createdAt: { gt: m.lastReadAt } })),
+        OR: memberships.map((m) => ({
+          channelId: m.channelId,
+          createdAt: { gt: m.lastReadAt },
+        })),
       },
       orderBy: { createdAt: "desc" },
       take: 5,
-      select: { content: true, createdAt: true, author: { select: { firstName: true, lastName: true } }, channel: { select: { name: true } } },
+      select: {
+        body: true,
+        createdAt: true,
+        author: { select: { name: true } },
+        channel: { select: { name: true } },
+      },
     });
-    if (messages.length === 0) return { ok: true, text: "There are no unread Community messages in your joined groups." };
-    return { ok: true, text: `Unread Community messages:\n${messages.map((m) => `#${m.channel.name} · ${m.author.firstName} ${m.author.lastName}: ${m.content}`).join("\n")}` };
+    if (messages.length === 0)
+      return {
+        ok: true,
+        text: "There are no unread Community messages in your joined groups.",
+      };
+    return {
+      ok: true,
+      text: `Unread Community messages:\n${messages
+        .map(
+          (m) =>
+            `#${m.channel?.name ?? "channel"} · ${m.author.name ?? "Someone"}: ${m.body}`
+        )
+        .join("\n")}`,
+    };
   }
   if (unreadNotifs > 0) {
     const titles = notifications
