@@ -6,6 +6,8 @@ import {
   calcPhysicalStatus,
   dayStart,
 } from "@/lib/physical-attendance";
+import { combineDateAndTimeInTimezone } from "@/lib/timezone-display";
+import { toLocalDateKey } from "@/lib/dates";
 
 export const REGULARIZATION_REASONS = [
   {
@@ -34,16 +36,6 @@ export const REGULARIZATION_REASONS = [
 export type RegularizationReason =
   (typeof REGULARIZATION_REASONS)[number]["value"];
 
-function combineDateTime(day: Date, time?: string | null): Date | null {
-  if (!time) return null;
-  if (time.includes("T") || time.length > 10) return new Date(time);
-  const y = day.getFullYear();
-  const m = String(day.getMonth() + 1).padStart(2, "0");
-  const d = String(day.getDate()).padStart(2, "0");
-  const t = time.length === 5 ? `${time}:00` : time;
-  return new Date(`${y}-${m}-${d}T${t}`);
-}
-
 function parseAttachments(raw: string): string[] {
   try {
     const v = JSON.parse(raw || "[]");
@@ -71,8 +63,18 @@ export async function applyRegularizationApproval(requestId: string) {
   }
 
   const day = dayStart(req.date);
-  let checkIn = combineDateTime(day, req.requestedCheckIn);
-  let checkOut = combineDateTime(day, req.requestedCheckOut);
+  const latePolicyEarly = await getCompanyLatePolicy(req.companyId);
+  const dateKey = toLocalDateKey(day);
+  let checkIn = combineDateAndTimeInTimezone(
+    dateKey,
+    req.requestedCheckIn,
+    latePolicyEarly.timeZone
+  );
+  let checkOut = combineDateAndTimeInTimezone(
+    dateKey,
+    req.requestedCheckOut,
+    latePolicyEarly.timeZone
+  );
 
   // If only credit hours and one side missing, expand around existing or defaults
   const existingWeb = await db.attendance.findUnique({
@@ -86,7 +88,9 @@ export async function applyRegularizationApproval(requestId: string) {
 
   if (!checkIn && !checkOut && req.creditHours && req.creditHours > 0) {
     // Credit hours only: keep existing in, extend out (or invent 09:00 + credit)
-    checkIn = existingWeb?.checkIn ?? combineDateTime(day, "09:00");
+    checkIn =
+      existingWeb?.checkIn ??
+      combineDateAndTimeInTimezone(dateKey, "09:00", latePolicyEarly.timeZone);
     const base = checkIn!;
     checkOut = new Date(base.getTime() + req.creditHours * 36e5);
     if (existingWeb?.checkOut && existingWeb.checkOut > checkOut) {
@@ -116,8 +120,7 @@ export async function applyRegularizationApproval(requestId: string) {
         Math.round(((outT.getTime() - inT.getTime()) / 36e5) * 100) / 100;
     }
     let status = existingWeb?.status ?? "PRESENT";
-    const latePolicy = await getCompanyLatePolicy(req.companyId);
-    if (inT && isLateCheckIn(inT, latePolicy)) status = "LATE";
+    if (inT && isLateCheckIn(inT, latePolicyEarly)) status = "LATE";
     else if (inT) status = "PRESENT";
 
     const company = await db.company.findUnique({

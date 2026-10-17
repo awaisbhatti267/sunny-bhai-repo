@@ -3,7 +3,7 @@ import { WRITE_TOOLS } from "./types";
 import { getAgentGraph } from "./graph";
 import { runAgentTool } from "./tools";
 import { logAgentAction } from "./audit";
-import { rememberChatTurn, type ChatTurn } from "./intent";
+import { recallChatMemory, rememberChatTurn, type ChatTurn } from "./intent";
 
 export type AgentTurnResult = {
   text: string;
@@ -16,6 +16,10 @@ export async function runAgentTurn(opts: {
   history?: ChatTurn[];
 }): Promise<AgentTurnResult> {
   const graph = getAgentGraph(opts.ctx.graphKind);
+  const history = [
+    ...recallChatMemory(opts.ctx.userId),
+    ...(opts.history ?? []),
+  ].slice(-20);
   const state = await graph.invoke({
     message: opts.message,
     userId: opts.ctx.userId,
@@ -23,7 +27,7 @@ export async function runAgentTurn(opts: {
     role: opts.ctx.role,
     graphKind: opts.ctx.graphKind,
     executeWrite: false,
-    historyJson: JSON.stringify(opts.history ?? []),
+    historyJson: JSON.stringify(history),
     toolName: "",
     toolArgsJson: "{}",
     reply: "",

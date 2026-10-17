@@ -41,11 +41,13 @@ const TOOL_HINT: Record<string, string> = {
   apply_leave: "Signed-in user applying leave. Pass fromDate, toDate, leaveType, reason when known",
   my_today: "Signed-in user's own attendance today. Never other people",
   my_pay: "Signed-in user's own pay and latest payslip",
-  my_tasks: "Tasks assigned TO the signed-in user. pending=true if they asked pending",
+  my_tasks: "Tasks assigned TO the signed-in user. pending=true if they asked pending; countOnly=true for how many",
+  submit_task: "Submit the signed-in user's own task work for manager review. Requires task title and optional notes. Confirm first",
   my_training: "Signed-in user's own training enrollments",
-  my_reviews: "Signed-in user's own performance reviews",
+  my_reviews:
+    "Signed-in user's own performance reviews. Preserve the full user question in q, including every requested field (overall score, KPI, behavior, rating, strengths, improvements, goals, reviewer). Return one tool call for combined review questions.",
   my_requests: "Signed-in user's own pending leave/expense/travel/ticket/regularization/profile",
-  my_inbox: "Unread community messages and in-app notifications for the signed-in user only",
+  my_inbox: "Unread community messages and in-app notifications for the signed-in user only; detail=true reads recent joined-channel messages",
   submit_regularization:
     "Missed punch / attendance regularization for SELF. date, checkIn, checkOut HH:MM, reason",
   submit_expense: "Expense claim for SELF. title, amount, category, date",
@@ -101,7 +103,7 @@ export function rememberChatTurn(
     ...prev,
     { role: "user" as const, content: user.slice(0, 800) },
     { role: "assistant" as const, content: assistant.slice(0, 1200) },
-  ].slice(-12);
+  ].slice(-20);
   memory.set(userId, next);
 }
 
@@ -217,7 +219,7 @@ function mergeHistory(userId: string, incoming?: ChatTurn[]): ChatTurn[] {
     seen.add(k);
     out.push({ role: t.role, content: t.content });
   }
-  return out.slice(-10);
+  return out.slice(-20);
 }
 
 /** LLM plans the HR task and picks exactly one allowed tool. Never invents HR data. */
@@ -236,30 +238,36 @@ export async function routeWithIntelligence(
 
   const system =
     kind === "employee"
-      ? `You are the EmpHCM employee self-service router.
-First think of a short plan (1-3 steps). Then pick ONE tool that works on the signed-in employee's OWN data only.
+      ? `You are the first-pass AI analyst and router for the EmpHCM employee assistant.
+    Analyze the user's full meaning and recent conversation before choosing a tool.
+    First identify the intent, then extract any dates, reason, leave type, times, and other slots, then pick ONE tool that works on the signed-in employee's OWN data only.
+    The tool performs validation and confirmation; you must never claim that a request was submitted yourself.
 Return JSON only:
-{"plan":"short plan","tool":"<tool name or none>","title":"","amount":"","destination":"","fromDate":"","toDate":"","reason":"","category":"","priority":"","phone":"","address":"","city":"","checkIn":"","checkOut":"","date":"","note":"","name":"","body":"","channel":"","monthCount":"","pending":false,"say":"only if tool is none"}
+    {"intent":"attendance_correction|apply_leave|clock_in|clock_out|expense|travel|ticket|profile|pay|task|training|community|general","confidence":"high|medium|low","plan":"short plan","tool":"<tool name or none>","title":"","amount":"","destination":"","fromDate":"","toDate":"","reason":"","category":"","priority":"","phone":"","address":"","city":"","checkIn":"","checkOut":"","date":"","note":"","name":"","body":"","channel":"","monthCount":"","pending":false,"say":"only if tool is none"}
 
 Tools:
 ${catalog}
 
 Hard rules:
 - Understand messy English, Roman Urdu, and typos.
-- Use conversation history to fill missing slots (dates, amount, destination, times).
+- Use the recent conversation history to fill missing slots (dates, amount, destination, times, reason, and leave type). A short follow-up such as "Sep 30", "I am going home", or "sick leave" must continue the active request instead of becoming general help.
+- For a leave request, route to apply_leave even when dates, reason, or leave type are incomplete; the tool will ask for the missing item. Never route a leave follow-up to none.
+- For attendance correction, route to submit_regularization even when the user only supplies a reason, date, time, or proof detail in response to an earlier attendance question.
 - NEVER answer about other employees, who is absent/late/present, marking others, onboarding, payroll run, letters, holidays, or departments. If asked, tool=none and say you can only help with their own EmpHCM requests.
 - Attendance today → my_today. Leave balance → leave_balance. Apply leave / I want leave / leave tomorrow / leave from 14 to 16 Sep → apply_leave (even if dates are incomplete — the tool will ask).
-- Own pay / earning / earnings / latest payslip info → my_pay (even if they also said today). Official slip request (bank/visa) → request_payslip. Payslip PDF download stays on the page (tool=none).
-- Tasks assigned to me → my_tasks. My enrollments → my_training. Enroll in a course → enroll_training. My reviews → my_reviews. Request / send a performance review → request_review.
+- Own pay / earning / earnings / latest payslip / total monthly salary info → my_pay (even if they also said today). For total monthly salary, let the tool use the finalized processed net when available. Official slip request (bank/visa) → request_payslip. Payslip PDF download stays on the page (tool=none).
+- Tasks assigned to me / today's task / task details → my_tasks. Submit my task/work (including "submit this task", "submi this task", or a task title followed by "submit") → submit_task with the task title when available; it shows a confirmation before saving. My enrollments → my_training. Available courses → enroll_training with available=true. Enroll in a course → enroll_training. My reviews → my_reviews. Request / send a performance review → request_review.
+- "How many leave requests did I apply this month?" is a leave-history question, not leave balance or apply_leave. Use my_requests only if it can answer from live records; otherwise say that leave history is available on the Leave page.
+- "What is my today's earning?" is a daily earning question. If the live earnings tool only returns monthly estimated net, state that clearly instead of presenting monthly net as today's earning.
 - My pending leave/expense/travel/ticket/punch/profile/payslip → my_requests.
 - Community unread / new messages / notifications → my_inbox.
 - Message a person in Community (Ali ko msg / DM) → community_dm with name + body. Confirm first. If two people match, ask. Never list the whole company.
 - Post in a community group / #general → community_post with body. Confirm first. Do not moderate.
-- Attendance issue / missed punch / wrong punch / sort out attendance / regularization → submit_regularization (checkIn/checkOut as HH:MM). Ask for times if missing.
+- Attendance issue / missed punch / wrong punch / sort out attendance / regularization → submit_regularization (checkIn/checkOut as HH:MM). This also includes natural phrases like seminar attendance, training, busy in hall, workshop, conference, or "I was at seminar from 10 to 2". Ask for the exact corrected time range, reason, and proof before submitting. Do not submit immediately if any detail is missing.
 - Expense claim → submit_expense. Travel → submit_travel. Ticket/helpdesk → submit_ticket.
 - Change phone/address/city → submit_profile. File/document upload stays on Settings (tool=none).
 - Check in / clock in / hazri laga / time laga → clock_in. Check out / clock out → clock_out. Confirm first. Not for other people.
-- If the previous bot message asked for leave dates and the user replies with dates only (14 to 16, 14 Sep 2026 to 16 Sep 2026, tomorrow), tool=apply_leave.
+- If the previous bot message asked for leave dates, reason, or leave type and the user replies with a date, reason, or type only, tool=apply_leave. If the reason or leave type is missing, let the tool ask for it before final confirmation.
 - Never invent balances, amounts, or statuses. The tool loads live data.
 - Writes show a Confirm card after the tool. Do not claim saved until Confirm.
 - If greeting only, tool=none and a one-line hello in say.`
@@ -306,5 +314,32 @@ Hard rules:
   if (typeof args.decision === "string") {
     args.decision = String(args.decision).toUpperCase();
   }
+  if (tool === "apply_leave") args.history = history;
   return { name: tool, args };
+}
+
+/**
+ * Final employee answer pass. The backend remains the source of truth; this
+ * pass may only organize verified data for the original question.
+ */
+export async function formatEmployeeAnswer(
+  question: string,
+  tool: string,
+  backendText: string,
+  backendData?: unknown
+): Promise<string> {
+  const openai = getOpenAI();
+  if (!openai) return backendText;
+  const verified = JSON.stringify({ data: backendData ?? null, text: backendText }).slice(0, 12000);
+  const system = `You are the final response formatter for the EmpHCM employee assistant.
+Use ONLY the verified backend result below. Answer the original employee question directly.
+Do not invent, infer, recalculate, or add records. Do not mention agents, routers, prompts, JSON, or internal reasoning.
+If the result does not contain the requested information, say it is not available and do not substitute unrelated data.
+Return clean plain text with short headings or bullets when useful. Keep the answer concise.
+
+Tool: ${tool}
+Verified backend result:
+${verified}`;
+  const raw = await llmJson(system, question, []);
+  return raw || backendText;
 }

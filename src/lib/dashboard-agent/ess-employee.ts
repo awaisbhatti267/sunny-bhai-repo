@@ -20,6 +20,7 @@ import {
 } from "@/lib/attendance-self-punch";
 import type { AgentContext, ToolOutcome } from "./types";
 import { companyTodayKey, normalizeChat, parseDateRange } from "./parse";
+import { workDateInKarachi } from "@/lib/task-submit";
 
 async function myEmployeeId(ctx: AgentContext) {
   const me = await db.employee.findFirst({
@@ -218,51 +219,300 @@ function failFrom(saved: { message: string }): ToolOutcome {
   return { ok: false, text: saved.message };
 }
 
-export async function myTasks(
-  ctx: AgentContext,
-  args: Record<string, unknown> = {}
-): Promise<ToolOutcome> {
-  const employeeId = await myEmployeeId(ctx);
-  if (!employeeId) return needMe();
-  const pendingOnly =
-    args.pending === true ||
-    /\bpending\b/.test(String(args.q ?? "").toLowerCase());
-  const rows = await db.task.findMany({
-    where: {
-      assigneeId: employeeId,
-      companyId: ctx.companyId,
-      ...(pendingOnly
-        ? { status: { in: ["TODO", "IN_PROGRESS", "REVIEW"] } }
-        : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: 12,
-    select: {
-      title: true,
-      status: true,
-      dueDate: true,
-      priority: true,
-      assigner: { select: { firstName: true, lastName: true } },
-    },
-  });
-  if (rows.length === 0) {
-    return {
-      ok: true,
-      text: pendingOnly
-        ? "No pending tasks assigned to you."
-        : "No tasks are assigned to you right now.",
-    };
+type TaskAnswerRow = {
+  title: string;
+  status: string;
+  dueDate: Date | null;
+  priority: string;
+  completedAt: Date | null;
+  assigner: { firstName: string; lastName: string };
+  description: string | null;
+};
+
+function formatTaskAnswer(question: string, rows: TaskAnswerRow[], context: {
+  today: string;
+  isToday: boolean;
+  isOverdue: boolean;
+  isCompleted: boolean;
+  pendingOnly: boolean;
+  countOnly: boolean;
+  detail: boolean;
+  specificTask: string;
+  isInProgress: boolean;
+  isReview: boolean;
+  isTodo: boolean;
+}) {
+  if (!rows.length) {
+    if (context.isToday) return "You have no tasks due today.";
+    if (context.isOverdue) return "You have no overdue tasks.";
+    if (context.isCompleted) return "You have no completed tasks.";
+    if (context.isInProgress) return "You have no tasks in progress.";
+    if (context.isReview) return "You have no tasks in review.";
+    if (context.isTodo) return "You have no To Do tasks.";
+    if (context.pendingOnly) return "You have no pending tasks.";
+    if (context.specificTask) return `No assigned task matched "${context.specificTask}".`;
+    return "No tasks are assigned to you right now.";
+  }
+  if (context.specificTask && rows.length > 1) {
+    return `I found multiple assigned tasks matching "${context.specificTask}":\n${rows.map((r) => `• ${r.title}`).join("\n")}\nWhich one do you mean?`;
+  }
+  if (context.countOnly) {
+    const label = context.isOverdue ? "overdue" : context.isCompleted ? "completed" : context.pendingOnly ? "pending" : "assigned";
+    return `You have ${rows.length} ${label} task${rows.length === 1 ? "" : "s"}.`;
+  }
+  if (context.detail) {
+    return rows.map((r) => {
+      const due = r.dueDate ? `Due ${toLocalDateKey(r.dueDate)}` : "No due date";
+      const completed = r.completedAt ? ` · completed ${toLocalDateKey(r.completedAt)}` : "";
+      const by = `${r.assigner.firstName} ${r.assigner.lastName}`.trim();
+      const lower = question.toLowerCase();
+      if (/\b(who assigned|who sent|who gave|sender|assigner)\b/.test(lower)) return `${r.title} was assigned by ${by}.`;
+      if (/\bwhen is\b|\bdue\b/.test(lower)) return `${r.title} is due ${r.dueDate ? toLocalDateKey(r.dueDate) : "not scheduled"}.`;
+      return `${r.title}\n${r.description || "No task description is available."}\n${r.status} · ${r.priority} · ${due}${completed} · from ${by}`;
+    }).join("\n\n");
   }
   const lines = rows.map((r) => {
     const due = r.dueDate ? ` due ${toLocalDateKey(r.dueDate)}` : "";
     const by = `${r.assigner.firstName} ${r.assigner.lastName}`.trim();
     return `${r.status}${due} · ${r.priority}: ${r.title} (from ${by})`;
   });
+  const heading = context.isToday
+    ? `You have ${rows.length} task${rows.length === 1 ? "" : "s"} due today:`
+    : context.isOverdue
+      ? `You have ${rows.length} overdue task${rows.length === 1 ? "" : "s"}:`
+      : context.isInProgress
+        ? `You have ${rows.length} task${rows.length === 1 ? "" : "s"} in progress:`
+        : context.isReview
+          ? `You have ${rows.length} task${rows.length === 1 ? "" : "s"} in review:`
+          : context.isTodo
+            ? `You have ${rows.length} To Do task${rows.length === 1 ? "" : "s"}:`
+      : `${rows.length} task${rows.length === 1 ? "" : "s"} assigned to you:`;
+  return `${heading}\n${lines.join("\n")}`;
+}
+
+export async function myTasks(
+  ctx: AgentContext,
+  args: Record<string, unknown> = {}
+): Promise<ToolOutcome> {
+  const employeeId = await myEmployeeId(ctx);
+  if (!employeeId) return needMe();
+  const question = String(args.q ?? "");
+  const lower = question.toLowerCase();
+  const todayKey = await tzToday(ctx);
+  const today = parseLocalDateKey(todayKey);
+  const nextDay = new Date(today);
+  nextDay.setDate(nextDay.getDate() + 1);
+  const previousDay = new Date(today);
+  previousDay.setDate(previousDay.getDate() - 1);
+  const nextNextDay = new Date(nextDay);
+  nextNextDay.setDate(nextNextDay.getDate() + 1);
+  const isToday = /\b(today|aaj)\b/.test(lower);
+  const isTomorrow = /\b(tomorrow|kal)\b/.test(lower);
+  const isYesterday = /\b(yesterday)\b/.test(lower);
+  const isUpcoming = /\b(upcoming|next tasks?|future tasks?)\b/.test(lower);
+  const isThisWeek = /\b(this week|current week)\b/.test(lower);
+  const isHighestPriority = /\b(highest priority|most important|top priority)\b/.test(lower);
+  const isOverdue = /\b(overdue|past due|late tasks?)\b/.test(lower);
+  const isCompleted = /\b(completed|complete|done)\b/.test(lower);
+  const isInProgress = /\bin progress\b/.test(lower);
+  const isReview = /\b(in review|review tasks?|under review)\b/.test(lower);
+  const isTodo = /\b(to do|todo)\b/.test(lower);
+  const pendingOnly =
+    args.pending === true ||
+    /\b(pending|open|to do|todo)\b/.test(lower);
+  const detail =
+    args.detail === true ||
+    /\b(detail|details|describe|description|full|explain|submitted|when|who assigned|tell me about)\b/.test(lower);
+  const countOnly = args.countOnly === true ||
+    /\b(how many|count|kitne|kitni)\b/.test(lower);
+  const taskHint = extractTaskHint(question);
+  const isBroadTaskQuery = /\b(what are my tasks?|show (me )?(my )?(tasks?|task board)|list (my )?(tasks?|work)|pending tasks?|overdue tasks?|completed tasks?|in progress tasks?|review tasks?|to do tasks?|todo tasks?|tasks? due today|today'?s tasks?|new tasks?|upcoming tasks?|how many tasks?)\b/.test(lower);
+  const specificTask = taskHint && !isBroadTaskQuery
+    ? taskHint
+    : "";
+  const statusFilter = isCompleted
+    ? { status: "DONE" }
+    : isInProgress
+      ? { status: "IN_PROGRESS" }
+      : isReview
+        ? { status: "REVIEW" }
+        : isOverdue
+          ? { status: { not: "DONE" } }
+          : pendingOnly
+            ? { status: { in: ["TODO", "IN_PROGRESS", "REVIEW"] } }
+            : {};
+  const dueDate = isToday
+    ? { gte: today, lt: nextDay }
+    : isTomorrow
+      ? { gte: nextDay, lt: nextNextDay }
+      : isYesterday
+        ? { gte: previousDay, lt: today }
+        : isThisWeek
+          ? (() => {
+              const weekStart = new Date(today);
+              const day = weekStart.getDay();
+              weekStart.setDate(weekStart.getDate() - (day === 0 ? 6 : day - 1));
+              const weekEnd = new Date(weekStart);
+              weekEnd.setDate(weekEnd.getDate() + 7);
+              return { gte: weekStart, lt: weekEnd };
+            })()
+          : isUpcoming
+            ? { gt: today }
+        : isOverdue
+          ? { lt: today }
+          : undefined;
+  const priority = /\b(critical priority)\b/.test(lower)
+    ? "CRITICAL"
+    : /\b(high priority)\b/.test(lower)
+      ? "HIGH"
+      : /\b(medium priority)\b/.test(lower)
+      ? "MEDIUM"
+      : /\b(low priority)\b/.test(lower)
+        ? "LOW"
+        : undefined;
+  let rows = await db.task.findMany({
+    where: {
+      assigneeId: employeeId,
+      companyId: ctx.companyId,
+      ...(specificTask ? { title: { contains: specificTask, mode: "insensitive" } } : {}),
+      ...statusFilter,
+      ...(dueDate ? { dueDate } : {}),
+      ...(priority ? { priority } : {}),
+    },
+    orderBy: isOverdue || isToday || isTomorrow || isUpcoming || isThisWeek ? { dueDate: "asc" } : { createdAt: "desc" },
+    take: 12,
+    select: {
+      title: true,
+      status: true,
+      dueDate: true,
+      priority: true,
+      completedAt: true,
+      assigner: { select: { firstName: true, lastName: true } },
+      id: true,
+      description: true,
+    },
+  });
+  if (isHighestPriority && rows.length > 1) {
+    const rank: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+    rows = [
+      [...rows].sort((a, b) => (rank[b.priority] ?? 0) - (rank[a.priority] ?? 0))[0],
+    ];
+  }
+  const text = formatTaskAnswer(question, rows, {
+    today: todayKey,
+    isToday,
+    isOverdue,
+    isCompleted,
+    pendingOnly,
+    countOnly,
+    detail,
+    specificTask,
+    isInProgress,
+    isReview,
+    isTodo,
+  });
   return {
     ok: true,
-    text: `${rows.length} task${rows.length === 1 ? "" : "s"} assigned to you.\n${lines.join("\n")}`,
+    text,
+    data: {
+      query: question,
+      employeeId,
+      today: todayKey,
+      filters: { isToday, isOverdue, isCompleted, pendingOnly, specificTask, priority },
+      tasks: rows.map((r) => ({
+        title: r.title,
+        status: r.status,
+        dueDate: r.dueDate ? toLocalDateKey(r.dueDate) : null,
+        priority: r.priority,
+        assigner: `${r.assigner.firstName} ${r.assigner.lastName}`.trim(),
+      })),
+    },
   };
 }
+
+function extractTaskHint(question: string) {
+  return question
+    .replace(/\b(what is|what are|show me|show|tell me about|tell me|details?|of this|when is|who assigned me|who assigned|who sent|who gave|can i submit|submit|my|the|task|tasks|due|please)\b/gi, " ")
+    .replace(/[?.!,]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+}
+
+function taskTitleFromArgs(args: Record<string, unknown>) {
+  const title = typeof args.title === "string" ? args.title.trim() : "";
+  const q = String(args.q ?? "");
+  const raw = title && title !== q ? title : q;
+  const withoutCommand = raw
+    .replace(/\s*:\s*(?:submi?t|submit|send|move)\s+(?:this\s+)?(?:task|work)\s*$/i, "")
+    .replace(/^\s*(?:low|medium|high|critical)\s*:\s*/i, "")
+    .trim();
+  const beforeComma = withoutCommand.split(",")[0]?.trim() ?? withoutCommand;
+  return beforeComma && beforeComma !== withoutCommand ? beforeComma : withoutCommand
+    .replace(/\b(submit|send|move|this|task|work|into|to|the|review|section|for|manager)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function findOwnTask(ctx: AgentContext, args: Record<string, unknown>) {
+  const employeeId = await myEmployeeId(ctx);
+  if (!employeeId) return null;
+  const hint = taskTitleFromArgs(args);
+  if (!hint) return null;
+  return db.task.findFirst({
+    where: {
+      assigneeId: employeeId,
+      companyId: ctx.companyId,
+      title: { contains: hint, mode: "insensitive" },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, title: true, status: true },
+  });
+}
+
+export async function previewSubmitTask(
+  ctx: AgentContext,
+  args: Record<string, unknown>
+): Promise<ToolOutcome> {
+  const task = await findOwnTask(ctx, args);
+  if (!task) return { ok: false, text: "Which of your tasks should I submit? Please provide the task title." };
+  if (["DONE", "CANCELLED"].includes(task.status)) {
+    return { ok: false, text: `I cannot submit "${task.title}" because it is already ${task.status}.` };
+  }
+  return {
+    ok: true,
+    text: "Review this task submission, then Confirm.",
+    confirm: {
+      tool: "submit_task",
+      args: { ...args, taskId: task.id, title: task.title },
+      preview: `Submit "${task.title}" for manager review?`,
+    },
+  };
+}
+
+export async function executeSubmitTask(
+  ctx: AgentContext,
+  args: Record<string, unknown>
+): Promise<ToolOutcome> {
+  const task = await findOwnTask(ctx, args);
+  if (!task) return { ok: false, text: "Task not found. Please use the exact title of your assigned task." };
+  const notes = typeof args.notes === "string" ? args.notes.trim() : "Submitted from EmpHCM chat.";
+  const existing = await db.taskSubmission.findFirst({ where: { taskId: task.id, status: "PENDING" } });
+  if (existing) {
+    await db.taskSubmission.update({ where: { id: existing.id }, data: { notes, workDate: workDateInKarachi() } });
+  } else {
+    const employeeId = await myEmployeeId(ctx);
+    if (!employeeId) return needMe();
+    await db.taskSubmission.create({
+      data: { companyId: ctx.companyId, taskId: task.id, submittedById: employeeId, workDate: workDateInKarachi(), notes, status: "PENDING" },
+    });
+  }
+  await db.task.update({ where: { id: task.id }, data: { status: "REVIEW", completedAt: null } });
+  const { revalidateModule } = await import("@/lib/revalidate");
+  revalidateModule("tasks", [`/dashboard/tasks/${task.id}`, "/dashboard/tasks/daily"]);
+  return { ok: true, text: `"${task.title}" was submitted for manager review.` };
+}
+
 
 export async function myTraining(ctx: AgentContext): Promise<ToolOutcome> {
   const employeeId = await myEmployeeId(ctx);
@@ -290,7 +540,10 @@ export async function myTraining(ctx: AgentContext): Promise<ToolOutcome> {
   };
 }
 
-export async function myReviews(ctx: AgentContext): Promise<ToolOutcome> {
+export async function myReviews(
+  ctx: AgentContext,
+  args: Record<string, unknown> = {}
+): Promise<ToolOutcome> {
   const employeeId = await myEmployeeId(ctx);
   if (!employeeId) return needMe();
   const rows = await db.performanceReview.findMany({
@@ -301,13 +554,75 @@ export async function myReviews(ctx: AgentContext): Promise<ToolOutcome> {
       period: true,
       type: true,
       status: true,
+      kpiScore: true,
+      behaviorScore: true,
       rating: true,
       overallScore: true,
+      strengths: true,
+      improvements: true,
+      goals: true,
+      reviewDate: true,
       reviewer: { select: { firstName: true, lastName: true } },
     },
   });
   if (rows.length === 0) {
     return { ok: true, text: "No performance reviews on your file yet." };
+  }
+  const question = String(args.q ?? "").toLowerCase();
+  const asksFullReview = /\b(full|complete|all|entire|detail|details|show me everything)\b/.test(question);
+  const asksOverall = /\b(overall|total)\b/.test(question) && /\b(score|rating|performance)\b/.test(question);
+  const asksKpi = /\bkpi\b/.test(question);
+  const asksBehavior = /\b(behavior|behaviour)\b/.test(question);
+  const asksRating = /\brating|exceeds|meets|outstanding\b/.test(question);
+  const asksStrengths = /\b(strength|strengths|strong point|good at)\b/.test(question);
+  const asksImprovements = /\b(improvement|improve|weakness|weaknesses|better)\b/.test(question);
+  const asksGoals = /\b(goal|goals|target|objective)\b/.test(question);
+  const asksReviewer = /\b(reviewer|reviewed|who (did|has) .*review|review by)\b/.test(question);
+  const requestedFields = [
+    asksOverall,
+    asksKpi,
+    asksBehavior,
+    asksRating,
+    asksStrengths,
+    asksImprovements,
+    asksGoals,
+    asksReviewer,
+  ].filter(Boolean).length;
+  if (asksFullReview) {
+    const r = rows[0];
+    const by = `${r.reviewer.firstName} ${r.reviewer.lastName}`.trim();
+    const date = r.reviewDate ?? null;
+    const dateText = date
+      ? ` · ${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+      : "";
+    const lines = [
+      `Latest performance review: ${r.period} · ${r.type} · ${r.status}${dateText}.`,
+      `KPI score: ${r.kpiScore ?? "Not provided"}/5.`,
+      `Behavior score: ${r.behaviorScore ?? "Not provided"}/5.`,
+      `Overall score: ${r.overallScore ?? "Not provided"}/5.`,
+      `Rating: ${r.rating ?? "Not provided"}.`,
+      `Strengths: ${r.strengths?.trim() || "Not provided."}`,
+      `Improvements: ${r.improvements?.trim() || "Not provided."}`,
+      `Goals: ${r.goals?.trim() || "Not provided."}`,
+      `Reviewer: ${by || "Not provided"}.`,
+    ];
+    return { ok: true, text: lines.join("\n") };
+  }
+  if (requestedFields > 0) {
+    const r = rows[0];
+    const lines: string[] = [];
+    if (asksOverall) lines.push(`Overall performance score: ${r.overallScore ?? "Not provided"}/5.`);
+    if (asksKpi) lines.push(`KPI score: ${r.kpiScore ?? "Not provided"}/5.`);
+    if (asksBehavior) lines.push(`Behavior score: ${r.behaviorScore ?? "Not provided"}/5.`);
+    if (asksRating) lines.push(`Performance rating: ${r.rating ?? "Not provided"}.`);
+    if (asksStrengths) lines.push(`Strengths: ${r.strengths?.trim() || "Not provided."}`);
+    if (asksImprovements) lines.push(`Improvements: ${r.improvements?.trim() || "Not provided."}`);
+    if (asksGoals) lines.push(`Goals: ${r.goals?.trim() || "Not provided."}`);
+    if (asksReviewer) {
+      const by = `${r.reviewer.firstName} ${r.reviewer.lastName}`.trim();
+      lines.push(`Performance reviewer: ${by || "Not provided"}.`);
+    }
+    return { ok: true, text: lines.join("\n") };
   }
   const lines = rows.map((r) => {
     const score = r.overallScore != null ? ` · ${r.overallScore}` : "";
@@ -318,9 +633,18 @@ export async function myReviews(ctx: AgentContext): Promise<ToolOutcome> {
   return { ok: true, text: `Your reviews:\n${lines.join("\n")}` };
 }
 
-export async function myRequests(ctx: AgentContext): Promise<ToolOutcome> {
+export async function myRequests(
+  ctx: AgentContext,
+  args: Record<string, unknown> = {}
+): Promise<ToolOutcome> {
   const employeeId = await myEmployeeId(ctx);
   if (!employeeId) return needMe();
+  const asksThisMonth = /\b(this month|current month|is mahine|iss mahine)\b/i.test(
+    String(args.q ?? "")
+  );
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const [
     leaves,
     expenses,
@@ -331,7 +655,12 @@ export async function myRequests(ctx: AgentContext): Promise<ToolOutcome> {
     payslips,
   ] = await Promise.all([
     db.leaveRequest.findMany({
-      where: { employeeId, status: "PENDING" },
+      where: {
+        employeeId,
+        ...(asksThisMonth
+          ? { createdAt: { gte: monthStart, lt: monthEnd } }
+          : { status: "PENDING" }),
+      },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: {
@@ -408,7 +737,18 @@ export async function myRequests(ctx: AgentContext): Promise<ToolOutcome> {
     lines.push(`Official payslip · ${r.monthCount} month(s) (${r.reasonType})`);
   }
   if (lines.length === 0) {
-    return { ok: true, text: "You have no pending requests." };
+    return {
+      ok: true,
+      text: asksThisMonth
+        ? "You have not applied for any leave this month."
+        : "You have no pending requests.",
+    };
+  }
+  if (asksThisMonth) {
+    return {
+      ok: true,
+      text: `You applied for ${leaves.length} leave request${leaves.length === 1 ? "" : "s"} this month.${leaves.length ? `\n${leaves.map((r) => `${r.leaveType.name} ${toLocalDateKey(r.fromDate)} → ${toLocalDateKey(r.toDate)}`).join("\n")}` : ""}`,
+    };
   }
   return {
     ok: true,
@@ -416,7 +756,7 @@ export async function myRequests(ctx: AgentContext): Promise<ToolOutcome> {
   };
 }
 
-export async function myInbox(ctx: AgentContext): Promise<ToolOutcome> {
+export async function myInbox(ctx: AgentContext, args: Record<string, unknown> = {}): Promise<ToolOutcome> {
   const [unreadCommunity, channels, notifications, unreadNotifs] =
     await Promise.all([
       countCommunityUnread(ctx.companyId, ctx.userId),
@@ -444,6 +784,24 @@ export async function myInbox(ctx: AgentContext): Promise<ToolOutcome> {
     );
   } else {
     bits.push("No unread community messages in your channels.");
+  }
+  if (args.detail === true || /\b(what|which|tell|read|last|latest)\b/i.test(String(args.q ?? ""))) {
+    const memberships = await db.communityChannelMember.findMany({
+      where: { userId: ctx.userId },
+      select: { channelId: true, lastReadAt: true, channel: { select: { name: true } } },
+    });
+    const messages = await db.communityMessage.findMany({
+      where: {
+        companyId: ctx.companyId,
+        authorId: { not: ctx.userId },
+        OR: memberships.map((m) => ({ channelId: m.channelId, createdAt: { gt: m.lastReadAt } })),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { content: true, createdAt: true, author: { select: { firstName: true, lastName: true } }, channel: { select: { name: true } } },
+    });
+    if (messages.length === 0) return { ok: true, text: "There are no unread Community messages in your joined groups." };
+    return { ok: true, text: `Unread Community messages:\n${messages.map((m) => `#${m.channel.name} · ${m.author.firstName} ${m.author.lastName}: ${m.content}`).join("\n")}` };
   }
   if (unreadNotifs > 0) {
     const titles = notifications
@@ -485,6 +843,36 @@ function buildRegularizationArgs(
   return { date, checkIn, checkOut, creditHours, reasonType, reason };
 }
 
+function attendanceCorrectionFollowUp(
+  message: string,
+  built: ReturnType<typeof buildRegularizationArgs>
+): string | null {
+  const normalized = normalizeChat(message);
+  const needsTime = !built.checkIn && !built.checkOut && built.creditHours == null;
+  const hasReasonDetail =
+    built.reason.trim().length >= 12 &&
+    /\b(why|because|seminar|training|meeting|official|hall|manager|tl|due to|went to|attended|client|workshop|conference|late|system|app|slow|error|glitch)\b/.test(
+      normalizeChat(built.reason)
+    );
+  const hasProofCue = /\b(screenshot|proof|calendar|invite|mail|manager|tl|team lead|photo|attachment|event|agenda)\b/.test(normalized);
+  const needsProof =
+    /\b(seminar|training|official|meeting|conference|hall|workshop)\b/.test(normalized) && !hasProofCue;
+
+  const prompts: string[] = [];
+  if (needsTime) {
+    prompts.push("What exact time range should be corrected? Example: 09:00 to 11:00.");
+  }
+  if (!hasReasonDetail) {
+    prompts.push("Why were you away from work during that time?");
+  }
+  if (needsProof) {
+    prompts.push("Do you have proof like a seminar invite, calendar entry, or manager message? Please attach it or tell me what it is.");
+  }
+
+  if (prompts.length === 0) return null;
+  return prompts.join(" ");
+}
+
 export async function previewSubmitRegularization(
   ctx: AgentContext,
   args: Record<string, unknown>
@@ -493,7 +881,8 @@ export async function previewSubmitRegularization(
   if (!employeeId) return needMe();
   const today = await tzToday(ctx);
   const built = buildRegularizationArgs(ctx, args, today);
-  if (!built.checkIn && !built.checkOut && built.creditHours == null) {
+  const followUp = attendanceCorrectionFollowUp(String(args.q ?? ""), built);
+  if (followUp) {
     const day = await db.attendance.findFirst({
       where: { employeeId, date: parseLocalDateKey(built.date) },
       select: { checkIn: true, checkOut: true, status: true },
@@ -510,7 +899,7 @@ export async function previewSubmitRegularization(
     }
     return {
       ok: false,
-      text: `I can submit an attendance / missed-punch request for HR.${punchLine} Tell me the correct check-in and check-out times (for example: 9am to 6pm), or credit hours.`,
+      text: `I can submit the attendance correction for HR.${punchLine} ${followUp}`,
     };
   }
   const confirmArgs = {

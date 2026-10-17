@@ -38,6 +38,10 @@ function failFrom(saved: { message: string }): ToolOutcome {
 function parseMessageBody(message: string, args: Record<string, unknown>) {
   const direct = argStr(args, "body") || argStr(args, "note");
   if (direct) return direct.slice(0, 2000);
+  const quoted = message.match(/["']([^"']{2,})["']\s*$/);
+  if (quoted) return quoted[1].trim().slice(0, 2000);
+  const toBody = message.match(/\b(?:to|for)\s+[A-Za-z][A-Za-z\s]{1,50}?\s*[,;-]\s*(.{2,})$/i);
+  if (toBody) return toBody[1].trim().slice(0, 2000);
   const colon = message.match(/^[\s\S]+?[:\-–—]\s*([\s\S]{2,})$/);
   if (colon) return colon[1].trim().slice(0, 2000);
   const ke = message.match(
@@ -45,6 +49,10 @@ function parseMessageBody(message: string, args: Record<string, unknown>) {
   );
   if (ke) return ke[1].trim().slice(0, 2000);
   return "";
+}
+
+function isGenericMessageRequest(message: string) {
+  return /\b(?:i want to|i need to|help me)\s+(?:send|message|dm)\s+(?:someone|a person|somebody)\b/i.test(message);
 }
 
 function parsePayslipReason(message: string): PayslipRequestReason {
@@ -176,6 +184,7 @@ export async function previewEnrollTraining(
     argStr(args, "course") ||
     message
       .replace(/\b(enroll|enrol|join|me|in|the|a|training|course)\b/gi, " ")
+      .replace(/\b(test|chatbot|please|for)\b/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
   const courses = await openCourses(ctx.companyId);
@@ -195,7 +204,7 @@ export async function previewEnrollTraining(
       );
     return {
       ok: true,
-      text: `Which course? Reply with the title.\n${lines.join("\n")}`,
+      text: `${args.available === true ? "Available courses:" : "Which course? Reply with the title."}\n${lines.join("\n")}`,
     };
   }
   if (matches.length > 1) {
@@ -250,12 +259,13 @@ export async function previewCommunityDm(
   args: Record<string, unknown>
 ): Promise<ToolOutcome> {
   const message = String(args.q ?? "");
-  const beforeColon = message.split(/[:\-–—]/)[0] ?? message;
+  const explicit = message.match(/\b(?:message|msg|dm)\s+(?:to\s+)?(.+?)(?:\s*[,;:-]\s*|\s+said\s+|\s+saying\s+).+$/i);
+  const beforeColon = explicit?.[1] ?? message.split(/[:\-–—]/)[0] ?? message;
   const ko = message.match(/([A-Za-z][A-Za-z\s]{1,40}?)\s+ko\b/i);
   const name =
-    argStr(args, "name") ||
+    (isGenericMessageRequest(message) ? "" : argStr(args, "name")) ||
     (ko?.[1] ? parsePersonQuery(ko[1]) : "") ||
-    parsePersonQuery(beforeColon);
+    (explicit ? parsePersonQuery(explicit[1]) : parsePersonQuery(beforeColon));
   const body = parseMessageBody(message, args);
   if (!name) {
     return {

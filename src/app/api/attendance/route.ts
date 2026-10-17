@@ -30,6 +30,7 @@ import { parseBody, serverError } from "@/lib/validate";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/dates";
 import { attendanceCreateSchema } from "@/lib/validators";
 import { selfClockIn, selfClockOut } from "@/lib/attendance-self-punch";
+import { combineDateAndTimeInTimezone } from "@/lib/timezone-display";
 
 /** Run after HTTP response so check-in/out stays fast. */
 function afterPunch(task: () => Promise<void>) {
@@ -59,24 +60,6 @@ async function closeOpenPresenceFast(opts: {
       lastHeartbeatAt: opts.endedAt,
     },
   });
-}
-
-function combineDateTime(
-  dateInput: string | Date,
-  time?: string | null
-): Date | null {
-  if (!time) return null;
-  if (time.includes("T") || time.length > 10) {
-    const d = new Date(time);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  const d = new Date(dateInput);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const t = time.length === 5 ? `${time}:00` : time;
-  const combined = new Date(`${y}-${m}-${day}T${t}`);
-  return Number.isNaN(combined.getTime()) ? null : combined;
 }
 
 export async function POST(req: Request) {
@@ -111,8 +94,18 @@ export async function POST(req: Request) {
     let spanHours: number | null = null;
     let finalStatus = status || "PRESENT";
 
-    let checkInDate = combineDateTime(day, checkIn);
-    const checkOutDate = combineDateTime(day, checkOut);
+    const dateKey =
+      typeof date === "string" ? date.slice(0, 10) : toLocalDateKey(day);
+    let checkInDate = combineDateAndTimeInTimezone(
+      dateKey,
+      checkIn,
+      latePolicy.timeZone
+    );
+    const checkOutDate = combineDateAndTimeInTimezone(
+      dateKey,
+      checkOut,
+      latePolicy.timeZone
+    );
 
     const me = await db.employee.findFirst({
       where: { userId: tenant.userId, user: { companyId: tenant.companyId } },
@@ -144,7 +137,11 @@ export async function POST(req: Request) {
       const at =
         checkIn.includes("T") || checkIn.length > 10
           ? new Date(checkIn)
-          : combineDateTime(day, checkIn);
+          : combineDateAndTimeInTimezone(
+              todayKey,
+              checkIn,
+              latePolicy.timeZone
+            );
       const saved = await selfClockIn({
         companyId: tenant.companyId,
         employeeId,

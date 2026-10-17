@@ -65,6 +65,9 @@ async function main() {
     const today = "2026-09-11";
     const kw: { id: string; msg: string; tool: string; history?: ChatTurn[] }[] = [
       { id: "kw_today", msg: "What's my attendance today?", tool: "my_today" },
+      { id: "kw_today_task", msg: "what is my today task", tool: "my_tasks" },
+      { id: "kw_task_detail", msg: "give me the details of my task", tool: "my_tasks" },
+      { id: "kw_available_courses", msg: "which courses are available right now", tool: "enroll_training" },
       { id: "kw_balance", msg: "What's my leave balance?", tool: "leave_balance" },
       { id: "kw_leave", msg: "i want leave from 14 sep 2026 to 16 sep 2026", tool: "apply_leave" },
       { id: "kw_leave_typo", msg: "i want leave tomorow", tool: "apply_leave" },

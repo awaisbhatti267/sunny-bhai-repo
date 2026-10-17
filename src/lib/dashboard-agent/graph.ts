@@ -12,7 +12,7 @@ import {
 } from "./parse";
 import { runAgentTool } from "./tools";
 import { graphKindForRole } from "./roles";
-import { routeWithIntelligence, type ChatTurn } from "./intent";
+import { formatEmployeeAnswer, routeWithIntelligence, type ChatTurn } from "./intent";
 import { keywordEmployee } from "./ess-route";
 
 export const AgentState = Annotation.Root({
@@ -484,18 +484,9 @@ async function routeNode(state: State) {
     history = [];
   }
 
-  if (state.graphKind === "employee") {
-    const kw = keywordEmployee(message, history);
-    if (kw) {
-      return {
-        toolName: kw.name,
-        toolArgsJson: JSON.stringify(kw.args),
-        reply: "",
-        confirmJson: "",
-      };
-    }
-  }
-
+  const taskIntent = state.graphKind === "employee" && /\b(task|work)\b|\btoday'?s task\b|\btasks? due today\b|\b(overdue|who assigned|when is|tell me about|who sent|who gave|can i submit)\b/i.test(message)
+    ? keywordTool(state.graphKind, message, history)
+    : null;
   const intel = await routeWithIntelligence(state.graphKind, message, {
     userId: state.userId,
     history,
@@ -514,10 +505,13 @@ async function routeNode(state: State) {
       return { toolName: "", reply: intel.say, confirmJson: "" };
     }
   }
-  const hit = intel?.name
+  const hit = taskIntent ?? (intel?.name
     ? { name: intel.name, args: intel.args }
-    : keywordTool(state.graphKind, message, history);
+    : keywordTool(state.graphKind, message, history));
   if (hit) {
+    if (hit.name === "apply_leave" && state.graphKind === "employee") {
+      hit.args.history = history;
+    }
     return {
       toolName: hit.name,
       toolArgsJson: JSON.stringify(hit.args),
@@ -546,7 +540,9 @@ async function executeNode(state: State) {
   } catch {
     /* keep default */
   }
-  args.q = args.q ?? state.message;
+  if (typeof args.q !== "string" || !args.q.trim()) {
+    args.q = state.message;
+  }
 
   const outcome = await runAgentTool(
     ctx,
@@ -555,8 +551,17 @@ async function executeNode(state: State) {
     state.executeWrite
   );
 
+  const reply = state.graphKind === "employee" && !outcome.confirm
+    ? await formatEmployeeAnswer(
+        state.message,
+        state.toolName,
+        outcome.text,
+        outcome.data
+      )
+    : outcome.text;
+
   return {
-    reply: outcome.text,
+    reply,
     confirmJson: outcome.confirm ? JSON.stringify(outcome.confirm) : "",
   };
 }

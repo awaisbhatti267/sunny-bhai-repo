@@ -22,17 +22,8 @@ import {
   syncTodayAttendanceLateStatuses,
 } from "@/lib/attendance-late";
 import { markCompanyAttendanceBulk } from "@/lib/attendance-bulk";
-
-function combineDateTime(dateInput: string | Date, time?: string | null): Date | null {
-  if (!time) return null;
-  if (time.includes("T") || time.length > 10) return new Date(time);
-  const d = new Date(dateInput);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const t = time.length === 5 ? `${time}:00` : time;
-  return new Date(`${y}-${m}-${day}T${t}`);
-}
+import { parseLocalDateKey } from "@/lib/dates";
+import { combineDateAndTimeInTimezone } from "@/lib/timezone-display";
 
 async function assertSelfOrApprover(
   tenant: { userId: string; companyId: string; role: string },
@@ -67,8 +58,7 @@ export async function markAttendanceAction(input: {
     const selfErr = await assertSelfOrApprover(tenant, input.employeeId);
     if (selfErr) return { ok: false, error: selfErr };
 
-    const day = new Date(input.date);
-    day.setHours(0, 0, 0, 0);
+    const day = parseLocalDateKey(input.date.slice(0, 10));
 
     if (await hasApprovedLeaveOnDate(input.employeeId, day)) {
       return {
@@ -81,11 +71,12 @@ export async function markAttendanceAction(input: {
     const company = await getCompanyForTenant(tenant.companyId);
     const workingHours = company?.workingHours ?? 8;
     const latePolicy = await getCompanyLatePolicy(tenant.companyId);
+    const tz = latePolicy.timeZone;
     const checkInDate = input.checkIn
-      ? combineDateTime(day, input.checkIn)
+      ? combineDateAndTimeInTimezone(input.date, input.checkIn, tz)
       : null;
     const checkOutDate = input.checkOut
-      ? combineDateTime(day, input.checkOut)
+      ? combineDateAndTimeInTimezone(input.date, input.checkOut, tz)
       : null;
 
     let workHours: number | null = null;
@@ -111,18 +102,22 @@ export async function markAttendanceAction(input: {
       },
       create: {
         employeeId: input.employeeId,
+        companyId: tenant.companyId,
         date: day,
         checkIn: checkInDate,
         checkOut: checkOutDate,
         workHours,
+        spanHours: workHours,
         overtime,
         status: finalStatus,
         notes: input.notes || null,
       },
       update: {
+        companyId: tenant.companyId,
         checkIn: checkInDate,
         checkOut: checkOutDate,
         workHours,
+        spanHours: workHours,
         overtime,
         status: finalStatus,
         notes: input.notes || null,

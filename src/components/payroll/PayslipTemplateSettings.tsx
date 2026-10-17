@@ -54,14 +54,24 @@ export function PayslipTemplateSettings() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const inspectDocx = async (file: FileRef) => {
+  const inspectDocx = async (file: FileRef, rawFile?: File) => {
     setInspectingDocx(true);
     try {
-      const res = await fetch("/api/payroll/templates/inspect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(file),
-      });
+      // Prefer scanning the local File bytes (avoids storage/CDN quirks)
+      const res = rawFile
+        ? await fetch("/api/payroll/templates/inspect", {
+            method: "POST",
+            body: (() => {
+              const form = new FormData();
+              form.append("file", rawFile);
+              return form;
+            })(),
+          })
+        : await fetch("/api/payroll/templates/inspect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(file),
+          });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not inspect Word file");
       setDocxAnalysis({
@@ -70,6 +80,9 @@ export function PayslipTemplateSettings() {
         unknown: data.unknown || [],
         missing: data.missing || [],
       });
+      if ((data.found || []).length === 0 && data.hint) {
+        setMessage(String(data.hint));
+      }
     } catch (e) {
       setDocxAnalysis(null);
       setError(e instanceof Error ? e.message : "Inspect failed");
@@ -162,7 +175,7 @@ export function PayslipTemplateSettings() {
       };
       setDocx(next);
       setMessage("Word template uploaded. Review placeholders, then Save Word.");
-      await inspectDocx(next);
+      await inspectDocx(next, file);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -294,8 +307,17 @@ export function PayslipTemplateSettings() {
             <FileText className="h-4 w-4 text-blue-600" /> Company payslip template (Word)
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Existing correct flow. Upload <strong>.docx</strong> with {"{{placeholders}}"}. Header/footer stay as-is.
+            Existing correct flow. Upload <strong>.docx</strong> with{" "}
+            {"{{placeholders}}"}. Type them as <strong>plain text</strong> in Word
+            (e.g. <code className="rounded bg-slate-100 px-1">{"{{employee_name}}"}</code>
+            ) — not Content Controls / text boxes only. Header/footer stay as-is.
           </p>
+          <a
+            href="/api/payroll/templates/sample-docx"
+            className="mt-2 inline-flex text-sm font-semibold text-blue-700 hover:underline"
+          >
+            Download sample .docx with all placeholders
+          </a>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -342,7 +364,7 @@ export function PayslipTemplateSettings() {
             title={inspectingDocx ? "Scanning Word…" : "Word placeholder check"}
             loading={inspectingDocx}
             analysis={docxAnalysis}
-            emptyHint='No {{placeholders}} found in Word.'
+            emptyHint="No placeholders found in this file. Open your slip in Word and type {{employee_name}}, {{basic_salary}}, etc. as plain text (copy from the list above), then Save as .docx and re-upload. Or download the sample .docx and paste those tags into your design."
           />
         )}
 

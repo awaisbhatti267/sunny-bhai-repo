@@ -11,6 +11,7 @@ import { SIDEBAR_NAV } from "./sidebar-nav";
 import { Topbar } from "./Topbar";
 import { PresenceKeepAlive } from "@/components/attendance/PresenceKeepAlive";
 import { DashboardChatWidget } from "@/components/dashboard/DashboardChatWidget";
+import { EmpFigmaShell } from "@/components/figma-employee/EmpFigmaShell";
 
 const CHROME_KEY = "emphcm.dashboard-chrome.v1";
 const EARNINGS_CACHE_KEY = "emphcm.live-earnings.v1";
@@ -146,8 +147,32 @@ export function DashboardLayoutClient({
   );
 
   const themeStyle = brandCssVars();
+  const useFigmaEmployee = role === "EMPLOYEE";
 
   if (status === "unauthenticated") return null;
+
+  /* EMPLOYEE: Figma shell. Legacy SidebarClient/Topbar/DashboardShell files kept for HR/Admin. */
+  if (useFigmaEmployee && chrome) {
+    return (
+      <div style={themeStyle as CSSProperties}>
+        <EmpFigmaShell
+          userName={chrome.name}
+          userRole={role}
+          userAvatar={chrome.avatar}
+          userId={chrome.userId}
+          companyLogo={chrome.companyLogo}
+          overlay={
+            <>
+              {session?.user?.id ? <PresenceKeepAlive /> : null}
+              <DashboardChatWidget role={role} />
+            </>
+          }
+        >
+          {children}
+        </EmpFigmaShell>
+      </div>
+    );
+  }
 
   return (
     <div style={themeStyle as CSSProperties}>

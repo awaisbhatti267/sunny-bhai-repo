@@ -92,6 +92,33 @@ export function parseDateRange(
     }
   }
 
+  const monthFirstRange = message.match(
+    /([A-Za-z]{3,})\s+(\d{1,2})(?:\s+(\d{4}))?\s*(?:to|-|–|—)\s*([A-Za-z]{3,})\s+(\d{1,2})(?:\s+(\d{4}))?/i
+  );
+  if (monthFirstRange) {
+    const monthFrom = MONTHS[monthFirstRange[1].toLowerCase()];
+    const monthTo = MONTHS[monthFirstRange[4].toLowerCase()];
+    if (monthFrom && monthTo) {
+      const yFrom = monthFirstRange[3] ? Number(monthFirstRange[3]) : year;
+      const yTo = monthFirstRange[6] ? Number(monthFirstRange[6]) : yFrom;
+      return {
+        from: iso(yFrom, monthFrom, Number(monthFirstRange[2])),
+        to: iso(yTo, monthTo, Number(monthFirstRange[5])),
+      };
+    }
+  }
+
+  const listRange = message.match(
+    /(?:for|on|leave(?:\s+for)?|apply(?:ing)?\s+leave(?:\s+for)?|i\s+want\s+leave(?:\s+for)?)\s*(\d{1,2})\s*(?:,|and|&|to|-|–|—)\s*(\d{1,2})\s*([A-Za-z]{3,})?/i
+  );
+  if (listRange) {
+    const month = MONTHS[(listRange[3] || "").toLowerCase()];
+    const y = year;
+    const from = month ? iso(y, month, Number(listRange[1])) : null;
+    const to = month ? iso(y, month, Number(listRange[2])) : null;
+    if (from && to) return { from, to };
+  }
+
   const range = message.match(
     /(\d{1,2})\s*(?:to|-|–|—)\s*(\d{1,2})\s*([A-Za-z]+)/
   );
@@ -106,12 +133,34 @@ export function parseDateRange(
     }
   }
 
+  const monthRange = message.match(/(\d{1,2})\s+([A-Za-z]{3,})\s*(?:,|and|&)?\s*(\d{1,2})\s*([A-Za-z]{3,})?/i);
+  if (monthRange) {
+    const monthA = MONTHS[monthRange[2].toLowerCase()];
+    const monthB = MONTHS[(monthRange[4] || monthRange[2]).toLowerCase()];
+    if (monthA && monthB) {
+      return {
+        from: iso(year, monthA, Number(monthRange[1])),
+        to: iso(year, monthB, Number(monthRange[3] || monthRange[1])),
+      };
+    }
+  }
+
   const named = message.match(/(\d{1,2})\s+([A-Za-z]{3,})(?:\s+(\d{4}))?/);
   if (named) {
     const month = MONTHS[named[2].toLowerCase()];
     if (month) {
       const y = named[3] ? Number(named[3]) : year;
       const key = iso(y, month, Number(named[1]));
+      return { from: key, to: key };
+    }
+  }
+
+  const monthFirst = message.match(/([A-Za-z]{3,})\s+(\d{1,2})(?:\s+(\d{4}))?/i);
+  if (monthFirst) {
+    const month = MONTHS[monthFirst[1].toLowerCase()];
+    if (month) {
+      const y = monthFirst[3] ? Number(monthFirst[3]) : year;
+      const key = iso(y, month, Number(monthFirst[2]));
       return { from: key, to: key };
     }
   }
@@ -182,7 +231,9 @@ export function normalizeChat(message: string) {
     .replace(/\bpunches\b/g, "punch")
     .replace(/\bpresnet\b|\bpresnt\b|\bprsent\b|\bpresentt\b/g, "present")
     .replace(/\bwhi\b|\bwhoo\b/g, "who")
-    .replace(/\bwich\b|\bwhihc\b|\bwhichh\b/g, "which");
+    .replace(/\bwich\b|\bwhihc\b|\bwhichh\b/g, "which")
+    .replace(/\bdetials\b|\bdetial\b|\bdeatils\b/g, "details")
+    .replace(/\bsmy\b/g, "my");
 }
 
 export function parseApproveReject(message: string): "APPROVED" | "REJECTED" | null {
@@ -603,7 +654,7 @@ export function parseCreateEmployee(message: string): {
   const asHit = message.match(
     /\bas\s+([^,]+?)(?=\s+(?:in|email|salary|pay)\b|,|$)/i
   );
-  let rest = message
+  const rest = message
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, " ")
     .replace(/\b(?:salary|pay|basic)\s*(?:is|to|:)?\s*\d[\d,]*(?:\s*k)?\b/gi, " ")
     .replace(/\bin\s+[^,]+/gi, " ")

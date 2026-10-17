@@ -17,6 +17,8 @@ export type ToolOutcome = {
   ok: boolean;
   text: string;
   confirm?: AgentConfirm;
+  /** Verified backend data used by a scoped response formatter. */
+  data?: unknown;
 };
 
 export const WRITE_TOOLS = new Set([
@@ -28,6 +30,7 @@ export const WRITE_TOOLS = new Set([
   "submit_profile",
   "clock_in",
   "clock_out",
+  "submit_task",
   "request_payslip",
   "enroll_training",
   "community_dm",
@@ -112,6 +115,7 @@ const EMPLOYEE_TOOLS = [
   "apply_leave",
   "my_pay",
   "my_tasks",
+  "submit_task",
   "my_training",
   "my_reviews",
   "my_requests",

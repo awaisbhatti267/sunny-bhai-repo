@@ -1,6 +1,7 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import type { ChatTurn } from "./intent";
 import {
   employeeTenantWhere,
   getCompanyForTenant,
@@ -117,6 +118,8 @@ import {
   previewSubmitRegularization,
   previewSubmitTicket,
   previewSubmitTravel,
+  executeSubmitTask,
+  previewSubmitTask,
   executeClockIn,
   executeClockOut,
 } from "./ess-employee";
@@ -176,17 +179,19 @@ export async function runAgentTool(
     case "apply_leave":
       return applyLeave(ctx, args);
     case "my_pay":
-      return myPay(ctx);
+      return myPay(ctx, args);
     case "my_tasks":
       return myTasks(ctx, args);
+    case "submit_task":
+      return executeSubmitTask(ctx, args);
     case "my_training":
       return myTraining(ctx);
     case "my_reviews":
-      return myReviews(ctx);
+      return myReviews(ctx, args);
     case "my_requests":
-      return myRequests(ctx);
+      return myRequests(ctx, args);
     case "my_inbox":
-      return myInbox(ctx);
+      return myInbox(ctx, args);
     case "submit_regularization":
       return executeSubmitRegularization(ctx, args);
     case "submit_expense":
@@ -325,6 +330,7 @@ async function previewWrite(
   if (name === "community_dm") return previewCommunityDm(ctx, args);
   if (name === "community_post") return previewCommunityPost(ctx, args);
   if (name === "request_review") return previewRequestReview(ctx);
+  if (name === "submit_task") return previewSubmitTask(ctx, args);
   if (name === "mark_attendance") {
     return buildMarkPreview(ctx, args);
   }
@@ -432,6 +438,57 @@ async function leaveBalance(ctx: AgentContext): Promise<ToolOutcome> {
   return { ok: true, text: `Leave balance ${year}: ${lines.join("; ")}.` };
 }
 
+function extractLeaveReason(message: string, leaveTypeNames: string[] = []): string {
+  const leaveTypePattern = leaveTypeNames
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  const clean = message
+    .replace(/\b(i\s+want|i\s+would\s+like|please|apply|request|for|of|on|leave|leave\s+for|apply\s+for|submit)\b/gi, " ")
+    .replace(leaveTypePattern ? new RegExp(`\\b(?:${leaveTypePattern})\\b`, "gi") : /$^/, " ")
+    .replace(/\b(?:annual|sick|casual|earned|unpaid)\s+leave\b/gi, " ")
+    .replace(/\b(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\b/gi, " ")
+    .replace(/\b\d{1,2}\b/g, " ")
+    .replace(/(?:,|;|\.|:|\-|–|—|to|and|&)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (
+    !clean ||
+    clean.length < 4 ||
+    /^(a|an|the|yes|ok|okay|select|selected|type|leave|reason|date|dates|day|days)+$/i.test(clean)
+  ) {
+    return "";
+  }
+  return clean;
+}
+
+function recentUserHistoryText(history: ChatTurn[], currentMessage: string) {
+  return [
+    ...history.filter((turn) => turn.role === "user"),
+    { role: "user" as const, content: currentMessage },
+  ]
+    .slice(-12)
+    .map((turn) => turn.content)
+    .join(" ")
+    .trim();
+}
+
+function findLeaveReasonInHistory(
+  history: ChatTurn[],
+  currentMessage: string,
+  leaveTypeNames: string[]
+) {
+  const userMessages = [
+    ...history.filter((turn) => turn.role === "user").map((turn) => turn.content),
+    currentMessage,
+  ];
+  for (const userMessage of userMessages.reverse()) {
+    const reason = extractLeaveReason(userMessage, leaveTypeNames);
+    if (reason) return reason;
+  }
+  return "";
+}
+
 async function buildLeavePreview(
   ctx: AgentContext,
   args: Record<string, unknown>
@@ -443,7 +500,11 @@ async function buildLeavePreview(
   const tz = await tzFor(ctx);
   const today = companyTodayKey(tz);
   const message = String(args.q ?? args.message ?? "");
-  const parsed = parseDateRange(message, today);
+  const history = Array.isArray(args.history)
+    ? (args.history as ChatTurn[])
+    : [];
+  const combinedMessage = recentUserHistoryText(history, message);
+  const parsed = parseDateRange(combinedMessage, today);
   const fromKey = String(args.fromDate ?? parsed.from ?? "");
   const toKey = String(args.toDate ?? parsed.to ?? fromKey);
   if (!fromKey || !toKey) {
@@ -458,7 +519,7 @@ async function buildLeavePreview(
     select: { id: true, name: true },
     take: 20,
   });
-  const hint = String(args.leaveType ?? args.type ?? message).toLowerCase();
+  const hint = String(args.leaveType ?? args.type ?? combinedMessage).toLowerCase();
   const match =
     types.find((t) => hint.includes(t.name.toLowerCase())) ||
     types.find((t) =>
@@ -467,9 +528,20 @@ async function buildLeavePreview(
       )
     ) ||
     types.find((t) => t.name.toLowerCase().includes("annual")) ||
-    types[0];
+    (types.length === 1 ? types[0] : null);
   if (!match) {
     return { ok: false, text: "No leave types found. Ask HR to add them." };
+  }
+
+  const hasExplicitLeaveType = types.some((type) =>
+    hint.includes(type.name.toLowerCase())
+  );
+  if (types.length > 1 && !hasExplicitLeaveType) {
+    const choices = types.map((type) => type.name).join(", ");
+    return {
+      ok: false,
+      text: `Which leave type should I use: ${choices}? Please choose one before I prepare the request.`,
+    };
   }
 
   const from = parseLocalDateKey(fromKey);
@@ -492,8 +564,18 @@ async function buildLeavePreview(
       text: `Not enough ${match.name} balance. Remaining: ${bal.remaining} day(s).`,
     };
   }
-  const reason =
-    String(args.reason ?? "").trim() || "Requested via EmpHCM assistant";
+  const leaveTypeNames = types.map((type) => type.name);
+  const explicitReason = extractLeaveReason(String(args.reason ?? ""), leaveTypeNames);
+  const extractedReason = findLeaveReasonInHistory(history, message, leaveTypeNames);
+  const reason = explicitReason || extractedReason;
+
+  if (!reason) {
+    return {
+      ok: false,
+      text: "Why do you need this leave? Please tell me the reason, and I’ll submit it after you confirm the dates.",
+    };
+  }
+
   const preview = `Apply ${match.name} from ${fromKey} to ${toKey} (${totalDays} day${totalDays === 1 ? "" : "s"}). Remaining after: ${Math.max(0, bal.remaining - totalDays)}.`;
   return {
     ok: true,
@@ -576,7 +658,10 @@ async function applyLeave(
   };
 }
 
-async function myPay(ctx: AgentContext): Promise<ToolOutcome> {
+async function myPay(
+  ctx: AgentContext,
+  args: Record<string, unknown> = {}
+): Promise<ToolOutcome> {
   const employeeId = await myEmployeeId(ctx);
   if (!employeeId) {
     return { ok: false, text: "No employee profile is linked to your account." };
@@ -591,24 +676,92 @@ async function myPay(ctx: AgentContext): Promise<ToolOutcome> {
       },
       orderBy: [{ year: "desc" }, { month: "desc" }],
       take: 3,
-      select: { id: true, month: true, year: true, netPay: true, status: true },
+      select: {
+        id: true,
+        month: true,
+        year: true,
+        basicSalary: true,
+        allowances: true,
+        overtime: true,
+        deductions: true,
+        tax: true,
+        netPay: true,
+        status: true,
+      },
     }),
   ]);
   const parts: string[] = [];
+  const question = String(args.q ?? "");
+  const lowerQuestion = question.toLowerCase();
+  const asksTax = /\b(tax|income tax)\b/.test(lowerQuestion);
+  const asksDeductions = /\b(deductions?|cut|cuts|minus)\b/.test(lowerQuestion);
+  const asksAllowances = /\b(allowances?|benefits?|perks?)\b/.test(lowerQuestion);
+  const asksGross = /\bgross(?: pay| salary)?\b/.test(lowerQuestion);
+  const asksFinalNet = /\b(final net|net pay|take[- ]?home|after deductions?|total earning|total salary)\b/.test(lowerQuestion);
+  const asksBaseMonthlySalary =
+    /\b(monthly salary|basic salary|salary per month|per month salary)\b/i.test(question) &&
+    !/\b(total|net|take[- ]?home|payslip|slip)\b/i.test(question);
+  const asksPayslip = /\b(payslips?|salary slips?)\b/i.test(question);
+  const asksMonthlyTotal = /\b(total|monthly|month)\b.*\b(salary|pay|earning|income)\b|\b(salary|pay|earning|income)\b.*\b(total|monthly|month)\b/i.test(
+    question
+  );
+  const asksBreakdown = asksTax || asksDeductions || asksAllowances || asksGross || asksFinalNet;
+  const currentSlip = slips.find(
+    (slip) => slip.month === earnings?.month && slip.year === earnings?.year
+  );
   if (earnings) {
-    parts.push(
-      `${earnings.periodLabel} estimated net ${formatCurrency(earnings.estimatedNet, earnings.currency)}.`
-    );
+    const asksToday = /\b(today|aaj|daily|per day)\b/i.test(question);
+    if (asksToday) {
+      const daily = earnings.todayBasicEarned + earnings.todayOtEarned;
+      parts.push(
+        `Today estimated earning ${formatCurrency(daily, earnings.currency)}. Monthly estimated net is ${formatCurrency(earnings.estimatedNet, earnings.currency)}.`
+      );
+    } else if (asksPayslip) {
+      if (slips.length) {
+        const latest = slips[0];
+        parts.push(
+          `Latest payslip ${latest.month}/${latest.year}: ${formatCurrency(latest.netPay)} (${latest.status}).`
+        );
+      } else {
+        parts.push("No processed payslip yet.");
+      }
+    } else if (asksBreakdown) {
+      const gross = currentSlip?.basicSalary ?? earnings.estimatedGross;
+      const allowances = currentSlip?.allowances ?? earnings.mtdAllowances;
+      const deductions = currentSlip?.deductions ?? earnings.mtdDeductions;
+      const tax = currentSlip?.tax ?? earnings.estimatedTax;
+      const net = currentSlip?.netPay ?? earnings.finalNetPay ?? earnings.estimatedNet;
+      const lines: string[] = [];
+      if (asksGross) {
+        lines.push(`Gross pay: ${formatCurrency(gross, earnings.currency)}.`);
+      }
+      if (asksBaseMonthlySalary) {
+        lines.push(`Monthly/basic salary: ${formatCurrency(currentSlip?.basicSalary ?? earnings.monthlySalary, earnings.currency)}.`);
+      }
+      if (asksAllowances) lines.push(`Allowances: ${formatCurrency(allowances, earnings.currency)}.`);
+      if (asksDeductions) lines.push(`Deductions: ${formatCurrency(deductions, earnings.currency)}.`);
+      if (asksTax) lines.push(`Tax: ${formatCurrency(tax, earnings.currency)}.`);
+      if (asksFinalNet) lines.push(`Final net pay: ${formatCurrency(net, earnings.currency)} (${currentSlip?.status ?? (earnings.payrollProcessed ? "PROCESSED" : "ESTIMATED")}).`);
+      parts.push(`${earnings.periodLabel}: ${lines.join(" ")}`);
+    } else if (asksBaseMonthlySalary) {
+      parts.push(
+        `Monthly salary: ${formatCurrency(earnings.monthlySalary, earnings.currency)} gross/basic salary.`
+      );
+    } else if (asksMonthlyTotal && earnings.finalNetPay != null) {
+      parts.push(
+        `Total salary for ${earnings.periodLabel}: ${formatCurrency(earnings.finalNetPay, earnings.currency)} net (${earnings.payrollProcessed ? "PROCESSED" : "ESTIMATED"}).`
+      );
+    } else if (asksMonthlyTotal) {
+      parts.push(
+        `Total salary for ${earnings.periodLabel}: ${formatCurrency(earnings.estimatedNet, earnings.currency)} estimated net. The final payslip is not processed yet.`
+      );
+    } else {
+      parts.push(
+        `Monthly basic salary: ${formatCurrency(earnings.monthlySalary, earnings.currency)} gross. ${earnings.periodLabel} net pay: ${formatCurrency(earnings.finalNetPay ?? earnings.estimatedNet, earnings.currency)} (${earnings.payrollProcessed ? "PROCESSED" : "ESTIMATED"}).`
+      );
+    }
   } else {
     parts.push("Live earnings are not ready yet. Ask HR to open Payroll settings.");
-  }
-  if (slips.length) {
-    const latest = slips[0];
-    parts.push(
-      `Latest payslip ${latest.month}/${latest.year}: ${formatCurrency(latest.netPay)} (${latest.status}).`
-    );
-  } else {
-    parts.push("No processed payslip yet.");
   }
   return { ok: true, text: parts.join(" ") };
 }
@@ -1039,12 +1192,22 @@ export function langchainToolsFor(ctx: AgentContext) {
     tool(async (input) => JSON.stringify(await runAgentTool(ctx, "my_pay", input, false)), {
       name: "my_pay",
       description: "Live earnings estimate and latest payslips for the signed-in employee.",
-      schema: empty,
+      schema: z.object({ q: z.string().optional() }),
     }),
     tool(async (input) => JSON.stringify(await runAgentTool(ctx, "my_tasks", input, false)), {
       name: "my_tasks",
       description: "Tasks assigned to the signed-in employee.",
-      schema: z.object({ q: z.string().optional(), pending: z.boolean().optional() }),
+      schema: z.object({
+        q: z.string().optional(),
+        pending: z.boolean().optional(),
+        detail: z.boolean().optional(),
+        countOnly: z.boolean().optional(),
+      }),
+    }),
+    tool(async (input) => JSON.stringify(await runAgentTool(ctx, "submit_task", input, false)), {
+      name: "submit_task",
+      description: "Preview submitting the signed-in employee's own task work for review. Requires confirmation.",
+      schema: z.object({ q: z.string().optional(), title: z.string().optional(), notes: z.string().optional() }),
     }),
     tool(async () => JSON.stringify(await runAgentTool(ctx, "my_training", {}, false)), {
       name: "my_training",
@@ -1056,15 +1219,15 @@ export function langchainToolsFor(ctx: AgentContext) {
       description: "Performance reviews for the signed-in employee.",
       schema: empty,
     }),
-    tool(async () => JSON.stringify(await runAgentTool(ctx, "my_requests", {}, false)), {
+    tool(async (input) => JSON.stringify(await runAgentTool(ctx, "my_requests", input, false)), {
       name: "my_requests",
       description: "Pending leave, expense, travel, ticket, regularization, and profile requests for the signed-in employee.",
-      schema: empty,
+      schema: z.object({ q: z.string().optional() }),
     }),
-    tool(async () => JSON.stringify(await runAgentTool(ctx, "my_inbox", {}, false)), {
+    tool(async (input) => JSON.stringify(await runAgentTool(ctx, "my_inbox", input, false)), {
       name: "my_inbox",
       description: "Unread community messages and notifications for the signed-in user.",
-      schema: empty,
+      schema: z.object({ q: z.string().optional(), detail: z.boolean().optional() }),
     }),
     tool(async (input) => JSON.stringify(await runAgentTool(ctx, "submit_regularization", input, false)), {
       name: "submit_regularization",
@@ -1142,6 +1305,7 @@ export function langchainToolsFor(ctx: AgentContext) {
       schema: z.object({
         q: z.string().optional(),
         title: z.string().optional(),
+        available: z.boolean().optional(),
       }),
     }),
     tool(async (input) => JSON.stringify(await runAgentTool(ctx, "community_dm", input, false)), {

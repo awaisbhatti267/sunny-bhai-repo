@@ -8,22 +8,9 @@ import {
 import { calcOvertime } from "@/lib/hr-rules";
 import { revalidateModule } from "@/lib/revalidate";
 import { employeeTenantWhere, getCompanyForTenant } from "@/lib/tenant";
+import { combineDateAndTimeInTimezone } from "@/lib/timezone-display";
 
 export const ATTENDANCE_BULK_MAX = 500;
-
-function combineDateTime(
-  dateInput: string | Date,
-  time?: string | null
-): Date | null {
-  if (!time) return null;
-  if (time.includes("T") || time.length > 10) return new Date(time);
-  const d = dateInput instanceof Date ? dateInput : parseLocalDateKey(String(dateInput));
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const t = time.length === 5 ? `${time}:00` : time;
-  return new Date(`${y}-${m}-${day}T${t}`);
-}
 
 function dayFromInput(date: string | Date): Date {
   if (date instanceof Date) {
@@ -94,8 +81,20 @@ export async function markCompanyAttendanceBulk(
   const company = await getCompanyForTenant(input.companyId);
   const workingHours = company?.workingHours ?? 8;
   const latePolicy = await getCompanyLatePolicy(input.companyId);
-  const checkInDate = combineDateTime(day, input.checkIn);
-  const checkOutDate = combineDateTime(day, input.checkOut);
+  const dateKey =
+    typeof input.date === "string"
+      ? String(input.date).slice(0, 10)
+      : `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  const checkInDate = combineDateAndTimeInTimezone(
+    dateKey,
+    input.checkIn,
+    latePolicy.timeZone
+  );
+  const checkOutDate = combineDateAndTimeInTimezone(
+    dateKey,
+    input.checkOut,
+    latePolicy.timeZone
+  );
 
   let workHours: number | null = null;
   let overtime: number | null = null;
