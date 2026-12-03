@@ -73,7 +73,7 @@ const employeeQuickLinks = [
   },
 ];
 
-export default async function DashboardPage() {
+async function OldDashboardPage() {
   const [session, tenant] = await Promise.all([auth(), getTenant()]);
   const hour = new Date().getHours();
   const greeting =
@@ -131,3 +131,7 @@ export default async function DashboardPage() {
     </div>
   );
 }
+
+// ─── NEW UI ROUTE SWAP ───
+// Old DashboardPage preserved above as OldDashboardPage.
+export { default } from "@/new-ui/dashboard/page";

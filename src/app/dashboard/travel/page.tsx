@@ -1,20 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { TravelContent } from "./TravelContent";
+import NewTravelPage from "@/new-ui/travel/page";
 
-export default function TravelPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    from?: string;
-    to?: string;
-    status?: string;
-    page?: string;
-  }>;
-}) {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} />}>
-      <TravelContent searchParams={searchParams} />
-    </Suspense>
-  );
+// Old UI preserved: TravelContent in src/app/dashboard/travel/TravelContent.tsx
+export default function TravelPage() {
+  return <NewTravelPage />;
 }

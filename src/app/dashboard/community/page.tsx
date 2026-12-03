@@ -1,11 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { CommunityContent } from "./CommunityContent";
+import NewCommunityPage from "@/new-ui/community/page";
 
+// Old UI preserved: CommunityContent + CommunityHub in src/app/dashboard/community/
 export default function CommunityPage() {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} showStats />}>
-      <CommunityContent />
-    </Suspense>
-  );
+  return <NewCommunityPage />;
 }

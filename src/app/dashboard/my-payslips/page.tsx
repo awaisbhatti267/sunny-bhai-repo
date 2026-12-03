@@ -1,11 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { MyPayslipsContent } from "./MyPayslipsContent";
+import NewPayslipsPage from "@/new-ui/payslips/page";
 
+// Old UI preserved: MyPayslipsContent in src/app/dashboard/my-payslips/MyPayslipsContent.tsx
 export default function MyPayslipsPage() {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} />}>
-      <MyPayslipsContent />
-    </Suspense>
-  );
+  return <NewPayslipsPage />;
 }

@@ -1,15 +1,9 @@
 import { Suspense } from "react";
 import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
 import { RegularizationContent } from "./RegularizationContent";
+import NewRegularizationPage from "@/new-ui/attendance/regularization/page";
 
-export default function RegularizationPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} />}>
-      <RegularizationContent searchParams={searchParams} />
-    </Suspense>
-  );
+// Old UI preserved: RegularizationContent
+export default function RegularizationPage() {
+  return <NewRegularizationPage />;
 }

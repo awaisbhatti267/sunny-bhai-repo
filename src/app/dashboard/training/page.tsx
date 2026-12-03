@@ -1,15 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { TrainingContent } from "./TrainingContent";
+import NewTrainingPage from "@/new-ui/training/page";
 
-export default function TrainingPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ from?: string; to?: string; page?: string }>;
-}) {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} />}>
-      <TrainingContent searchParams={searchParams} />
-    </Suspense>
-  );
+// Old UI preserved: TrainingContent in src/app/dashboard/training/TrainingContent.tsx
+export default function TrainingPage() {
+  return <NewTrainingPage />;
 }

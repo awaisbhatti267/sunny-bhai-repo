@@ -1,15 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { PerformanceContent } from "./PerformanceContent";
+import NewPerformancePage from "@/new-ui/performance/page";
 
-export default function PerformancePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ from?: string; to?: string; page?: string }>;
-}) {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} showStats />}>
-      <PerformanceContent searchParams={searchParams} />
-    </Suspense>
-  );
+// Old UI preserved: PerformanceContent in src/app/dashboard/performance/PerformanceContent.tsx
+export default function PerformancePage() {
+  return <NewPerformancePage />;
 }

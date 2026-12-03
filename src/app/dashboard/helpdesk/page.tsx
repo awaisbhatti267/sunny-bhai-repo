@@ -1,20 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { HelpdeskContent } from "./HelpdeskContent";
+import NewHelpdeskPage from "@/new-ui/helpdesk/page";
 
-export default function HelpdeskPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    status?: string;
-    priority?: string;
-    category?: string;
-    page?: string;
-  }>;
-}) {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} />}>
-      <HelpdeskContent searchParams={searchParams} />
-    </Suspense>
-  );
+// Old UI preserved: HelpdeskContent in src/app/dashboard/helpdesk/
+export default function HelpdeskPage() {
+  return <NewHelpdeskPage />;
 }

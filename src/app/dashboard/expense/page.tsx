@@ -1,20 +1,6 @@
-import { Suspense } from "react";
-import { PageContentSkeleton } from "@/components/shared/PageContentSkeleton";
-import { ExpenseContent } from "./ExpenseContent";
+import NewExpensePage from "@/new-ui/expense/page";
 
-export default function ExpensePage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    from?: string;
-    to?: string;
-    status?: string;
-    page?: string;
-  }>;
-}) {
-  return (
-    <Suspense fallback={<PageContentSkeleton rows={8} />}>
-      <ExpenseContent searchParams={searchParams} />
-    </Suspense>
-  );
+// Old UI preserved: ExpenseContent in src/app/dashboard/expense/ExpenseContent.tsx
+export default function ExpensePage() {
+  return <NewExpensePage />;
 }
